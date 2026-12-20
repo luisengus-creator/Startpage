@@ -545,7 +545,9 @@ input[type="range"]::-moz-range-thumb{width:13px;height:13px;background:var(--mo
 #clock-display.clock-docked.cd-left{margin-left:-12px}
 #clock-display.clock-docked.cd-right{margin-right:calc(0.35rem - 12px)}
 #clock-display{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;line-height:1.2;pointer-events:auto;cursor:pointer;isolation:isolate;background-color:rgba(var(--clock-rgb),calc(var(--clock-backdrop) * var(--clock-solid,1)));background-image:var(--clock-img,none);background-origin:border-box;background-repeat:no-repeat;border-radius:var(--widget-radius);padding:4px 12px;transition:background 0.3s}
-#clock-time{font-size:1rem;letter-spacing:1px}
+#clock-time{font-size:1rem;letter-spacing:1px;font-variant-numeric:tabular-nums}
+#ff-clock,#ff-cdate{grid-template-columns:minmax(0,1fr)}.clk-size{display:flex;align-items:center;gap:10px;min-width:0}.clk-order{display:flex;flex-direction:column;gap:6px;margin-top:6px}.clk-ord-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #333;background:#141414;cursor:grab;font-size:0.8rem;user-select:none}.clk-ord-row.dragging{opacity:0.35}.clk-ord-row>i{color:#777}.clk-ord-sample{margin-left:auto;color:#888;font-size:0.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.clk-ord-row .btn-icon{flex-shrink:0}
+.clk-size-lab{font-size:0.72rem;color:#999;min-width:28px}.clk-size input[type=range]{flex:1;min-width:0;margin:0}.clk-size-val{font-size:0.72rem;color:#888;min-width:38px;text-align:right}
 #clock-date{font-size:1rem;letter-spacing:1px}
 .sub-disabled{opacity:0.3;pointer-events:none;transition:opacity 0.2s}
 .sub-enabled{opacity:1;pointer-events:auto;transition:opacity 0.2s}
@@ -1421,6 +1423,11 @@ input[type="color"],input[type="color"]::-webkit-color-swatch,input[type="color"
       <div class="setting-block">
         <div class="section-h">Clock</div>
         <div class="s-card" style="margin-top:4px;">
+          <div class="s-title">Order</div>
+          <div class="s-note">Drag the rows to choose which one is on top.</div>
+          <div id="clock-order" class="clk-order"></div>
+        </div>
+        <div class="s-card">
           <div class="s-title">Time</div>
           <label class="label-inline"><input type="checkbox" id="clock-check" onchange="updateVis()"> Show Clock</label>
           <div id="clock-sub">
@@ -1441,7 +1448,7 @@ input[type="color"],input[type="color"]::-webkit-color-swatch,input[type="color"
               <div class="inl-row nw">
                 <div class="inl"><span>Date Format</span>
                   <select id="clock-date-fmt" onchange="updateVis()" style="width:200px">
-                    <option value="long">Monday, January 1</option><option value="long-year">Monday, January 1, 2026</option><option value="short">Mon, Jan 1</option><option value="medium">January 1, 2026</option><option value="dmy">DD-MM-YYYY</option><option value="mdy">MM-DD-YYYY</option><option value="iso">YYYY-MM-DD</option>
+                    <option value="long">Monday, January 1</option><option value="simple">Monday 1 January</option><option value="long-year">Monday, January 1, 2026</option><option value="short">Mon, Jan 1</option><option value="medium">January 1, 2026</option><option value="dmy">DD-MM-YYYY</option><option value="mdy">MM-DD-YYYY</option><option value="iso">YYYY-MM-DD</option>
                   </select>
                 </div>
               </div>
@@ -1589,7 +1596,7 @@ input[type="color"],input[type="color"]::-webkit-color-swatch,input[type="color"
       <span style="font-size:0.75rem;color:#888;">Format</span><select id="cpop-format" onchange="clockPopChange()" style="height:28px;line-height:26px;font-size:0.75rem;padding:0 6px;"><option value="24">24h</option><option value="12">12h AM/PM</option></select>
       <span id="cpop-datefmt-label" style="font-size:0.75rem;color:#888;">Date Fmt</span>
       <select id="cpop-datefmt" onchange="clockPopChange()" style="height:28px;line-height:26px;font-size:0.75rem;padding:0 6px;">
-        <option value="long">Monday, January 1</option><option value="long-year">Monday, January 1, 2026</option><option value="short">Mon, Jan 1</option><option value="medium">January 1, 2026</option><option value="dmy">DD-MM-YYYY</option><option value="mdy">MM-DD-YYYY</option><option value="iso">YYYY-MM-DD</option>
+        <option value="long">Monday, January 1</option><option value="simple">Monday 1 January</option><option value="long-year">Monday, January 1, 2026</option><option value="short">Mon, Jan 1</option><option value="medium">January 1, 2026</option><option value="dmy">DD-MM-YYYY</option><option value="mdy">MM-DD-YYYY</option><option value="iso">YYYY-MM-DD</option>
       </select>
     </div>
   </div>
@@ -1790,11 +1797,30 @@ function fontLineHTML(idp){
   const f=FL[idp],oc=k=>`updateSimpleFont('${f.pre}${k[0].toUpperCase()+k.slice(1)}',this.value)`;
   return `<div class="tx-cell"><div class="tx-lab">${f.label}</div><div class="tx-ctl"><div class="tx-fdd">${fontDDHTML(idp+'-font','Inter',oc('font'))}</div>`+
     `<select id="${idp}-fstyle" data-k="style" title="Style" onchange="${oc('fontStyle')}">${fstyleOpts(undefined,f.kind)}</select>`+
-    `<select id="${idp}-fsize" data-k="size" title="Font size" onchange="${oc('fontSize')}">${fsizeOpts('m',true)}</select>`+
+    (f.pre==='clock'||f.pre==='clockDate'?'':`<select id="${idp}-fsize" data-k="size" title="Font size" onchange="${oc('fontSize')}">${fsizeOpts('m',true)}</select>`)+
     `<div class="color-field"><input type="color" id="${f.colorId}" oninput="${f.oninput}" style="display:none"><div class="cp-swatch" title="Color" onclick="cpOpen('${f.colorId}')"></div></div>`+
-    `<button class="btn-icon" title="Back to the default look" onclick="flReset('${idp}')"><i class="fa-solid fa-rotate-left"></i></button></div></div>`;
+    `<button class="btn-icon" title="Back to the default look" onclick="flReset('${idp}')"><i class="fa-solid fa-rotate-left"></i></button></div>`+
+    (f.pre==='clock'||f.pre==='clockDate'?`<div class="clk-size" title="Size of the ${f.label.toLowerCase()} (100% = normal)"><span class="clk-size-lab">Size</span><input type="range" id="${idp}-fpct" min="30" max="1000" step="5" value="100" oninput="updateClockSize('${f.pre}',this.value)"><span id="${idp}-fpct-val" class="clk-size-val">100%</span></div>`:'')+`</div>`;
 }
-function flReset(idp){const f=FL[idp],p=cur();p[f.pre+'Font']='Inter';delete p[f.pre+'FontStyle'];delete p[f.pre+'FontSize'];p[f.colorKey]=(f.colorKey==='clockDateColor')?'#cccccc':'#ffffff';saveAndRender();tickClock();renderSettings();}
+// Time and Date each get their own free size (percent of the normal size). Old setups keep the look of their old Small/Medium/Large/XL choice.
+function clockMul(p,pre){const v=parseFloat(p[pre+'SizePct']);return(Number.isFinite(v)&&v>0)?v/100:fsizeMult(p[pre+'FontSize']);}
+function updateClockSize(pre,v){const p=cur();v=Math.max(30,Math.min(1000,Math.round(parseFloat(v)||100)));p[pre+'SizePct']=v;const idp=pre==='clock'?'clock':'cdate',l=document.getElementById(idp+'-fpct-val');if(l)l.textContent=v+'%';saveAndRender();tickClock();}
+function syncClockSizes(p){[['clock','clock'],['clockDate','cdate']].forEach(([pre,idp])=>{const pct=Math.round(clockMul(p,pre)*100),r=document.getElementById(idp+'-fpct'),l=document.getElementById(idp+'-fpct-val');if(r)r.value=pct;if(l)l.textContent=pct+'%';});}
+function renderClockOrder(){
+  const box=document.getElementById('clock-order');if(!box)return;const p=cur();
+  const te=document.getElementById('clock-time'),de=document.getElementById('clock-date');
+  const lab={time:'Time',date:'Date'},smp={time:te?te.textContent:'',date:de?de.textContent:''};
+  const order=p.clockDateFirst?['date','time']:['time','date'];
+  box.innerHTML=order.map(k=>`<div class="clk-ord-row" draggable="true" data-k="${k}"><i class="fa-solid fa-grip-vertical"></i><span>${lab[k]}</span><span class="clk-ord-sample">${String(smp[k]||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</span><button class="btn-icon" title="Swap" onclick="clockOrderSwap()"><i class="fa-solid fa-arrows-up-down"></i></button></div>`).join('');
+  let dragEl=null;
+  box.querySelectorAll('.clk-ord-row').forEach(r=>{
+    r.addEventListener('dragstart',e=>{dragEl=r;r.classList.add('dragging');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',r.dataset.k);}catch(_){}});
+    r.addEventListener('dragover',e=>{e.preventDefault();if(!dragEl||dragEl===r)return;const b=r.getBoundingClientRect(),after=e.clientY>b.top+b.height/2;box.insertBefore(dragEl,after?r.nextSibling:r);});
+    r.addEventListener('dragend',()=>{r.classList.remove('dragging');dragEl=null;const first=box.querySelector('.clk-ord-row');const pp=cur();pp.clockDateFirst=!!first&&first.dataset.k==='date';saveAndRender();tickClock();});
+  });
+}
+function clockOrderSwap(){const p=cur();p.clockDateFirst=!p.clockDateFirst;saveAndRender();tickClock();renderClockOrder();}
+function flReset(idp){const f=FL[idp],p=cur();p[f.pre+'Font']='Inter';delete p[f.pre+'FontStyle'];delete p[f.pre+'FontSize'];delete p[f.pre+'SizePct'];p[f.colorKey]=(f.colorKey==='clockDateColor')?'#cccccc':'#ffffff';saveAndRender();tickClock();renderSettings();}
 function simpleColor(k,v){const p=cur();p[k]=v;saveAndRender();}
 ["clock","cdate","search"].forEach(id=>{const e=document.getElementById('ff-'+id);if(e)e.innerHTML=fontLineHTML(id);});
 function setCornerStyle(v){cur().cornerStyle=v;saveAndRender();renderSettings();}
@@ -3063,7 +3089,7 @@ function renderSettings(){
   document.getElementById('clock-format').value=p.clockFormat||'24';
   document.getElementById('clock-date-fmt').value=p.clockDateFmt||'long';
   
-  syncFontField('clock',p.clockFont,p.clockFontStyle,p.clockFontSize);syncFontField('cdate',p.clockDateFont,p.clockDateFontStyle,p.clockDateFontSize);syncFontField('search',p.searchFont,p.searchFontStyle,p.searchFontSize);syncFontField('weather',p.weatherFont,p.weatherFontStyle);
+  syncFontField('clock',p.clockFont,p.clockFontStyle,p.clockFontSize);syncFontField('cdate',p.clockDateFont,p.clockDateFontStyle,p.clockDateFontSize);syncClockSizes(p);renderClockOrder();syncFontField('search',p.searchFont,p.searchFontStyle,p.searchFontSize);syncFontField('weather',p.weatherFont,p.weatherFontStyle);
   document.getElementById('clock-color').value=p.clockColor||'#ffffff';cpSync('clock-color');document.getElementById('clock-date-color').value=p.clockDateColor||'#cccccc';cpSync('clock-date-color');
   const cbk=document.getElementById('clock-backdrop-slider'),cbkv=document.getElementById('clock-backdrop-val');if(cbk)cbk.value=p.clockBackdrop??0.1;if(cbkv)cbkv.textContent=Math.round((p.clockBackdrop??0.1)*100)+'%';
   const sbk=document.getElementById('search-backdrop-slider'),sbkv=document.getElementById('search-backdrop-val');if(sbk)sbk.value=p.searchBackdrop??0.1;if(sbkv)sbkv.textContent=Math.round((p.searchBackdrop??0.1)*100)+'%';
@@ -3863,20 +3889,21 @@ function updateBgImg(v){const p=cur();p.bgImg=v;if(v)p.bgMode='photo';saveAndRen
 // ── Clock ──
 function tickClock(){
   const p=cur();const el=document.getElementById('clock-display');if(!el)return;
-  const show=p.showClock!==false;el.style.display=show?'flex':'none';if(!show)return;
+  const show=p.showClock!==false;el.style.display=show?'flex':'none';if(!show)return;el.style.flexDirection=p.clockDateFirst?'column-reverse':'column';
   const now=new Date();const use12=(p.clockFormat||'24')==='12';const color=p.clockColor||'#ffffff',dcolor=p.clockDateColor||'#cccccc';
   const spx='1rem',dpx='1rem';   // Medium size of the time / date; the font size picked for each one is the only thing that changes it
   let hh=now.getHours();let ap='';if(use12){ap=hh>=12?' PM':' AM';hh=hh%12||12;}
   const ts=(p.clockSeconds!==false)?`${String(hh).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}${ap}`:`${String(hh).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}${ap}`;
   const te=document.getElementById('clock-time'),de=document.getElementById('clock-date');
   const fnt=fontStack(p.clockFont);
-  const cq=fstyleParts(p.clockFontStyle,'clock'),cm=fsizeMult(p.clockFontSize),dq=fstyleParts(p.clockDateFontStyle,'cdate'),dm=fsizeMult(p.clockDateFontSize);
+  const cq=fstyleParts(p.clockFontStyle,'clock'),cm=clockMul(p,'clock'),dq=fstyleParts(p.clockDateFontStyle,'cdate'),dm=clockMul(p,'clockDate');
   te.textContent=ts;te.style.color=color;te.style.fontSize=`calc(${spx} * ${cm})`;te.style.fontFamily=fnt;de.style.fontFamily=fontStack(p.clockDateFont);
   te.style.fontWeight=cq.w;te.style.fontStyle=cq.i?'italic':'normal';de.style.fontWeight=dq.w;de.style.fontStyle=dq.i?'italic':'normal';
   const sd=p.clockShowDate!==false;de.style.display=sd?'block':'none';de.style.color=dcolor;de.style.fontSize=`calc(${dpx} * ${dm})`;
   if(sd){const fmt=p.clockDateFmt||'long';const n=now;
     if(fmt==='long')de.textContent=n.toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});
     else if(fmt==='long-year')de.textContent=n.toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+    else if(fmt==='simple'){const wd=n.toLocaleDateString('en',{weekday:'long'}),mo=n.toLocaleDateString('en',{month:'long'});de.textContent=`${wd} ${n.getDate()} ${mo}`;}
     else if(fmt==='short')de.textContent=n.toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'});
     else if(fmt==='medium')de.textContent=n.toLocaleDateString('en',{month:'long',day:'numeric',year:'numeric'});
     else if(fmt==='dmy'){const d2=String(n.getDate()).padStart(2,'0'),m2=String(n.getMonth()+1).padStart(2,'0');de.textContent=`${d2}-${m2}-${n.getFullYear()}`;}
@@ -5175,9 +5202,9 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     let cb=document.getElementById('mo-cbg-layer');
     if(!on){mo.innerHTML='';if(cb)cb.remove();applyItems(p,false);return;}
     const cats=MCATS(p)||[];
-    if(!cats.length){mo.innerHTML='<div class="mo-empty">No categories yet. Turn on edit mode and press + Category.</div>';renderSig=applyItems(p,true);return;}
+    const noCats=!cats.length;   // no category is needed: the edit bar and the frames still work, and + Mosaic makes its own hidden category
     let ti=parseInt(p.mosaicTab);if(!(ti>=0&&ti<cats.length))ti=0;
-    const c=cats[ti];
+    const c=cats[ti]||{title:'',links:[]};
     const TB=p.moTabs||{},hxT=v=>/^#[0-9a-f]{6}$/i.test(v||'');
     const dropMode=(TB.lm==='list');document.body.classList.toggle('mo-list',dropMode);   // links shown ONLY as a list under the category bar: no tiles at all, in edit mode too
     try{window.moDropClose&&window.moDropClose();}catch(e){}
@@ -5185,9 +5212,9 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const tabs=cats.map((x,i)=>{const c1=cust?cu1:(x.color||'#38bdf8'),c2=cust?cu2:(hxT(x.color2)?x.color2:''),ik=ink(c1);   // every tab always wears its category's colour; the text colour is automatic unless you set one
       return `<button class="mo-tab${i===ti&&!dropMode?' on':''}" style="--tc:${esc(c1)};${c2?`--tc2:${esc(c2)};`:''}--ink:${ik}" data-i="${i}">${esc(x.title)}</button>`;}).join('');
     autoTop=0;
-    const nHid=Object.keys(p.moW||{}).filter(k=>p.moW[k]&&p.moW[k].hidden).length;
+    const nHid=hidEntries(p).filter(x=>!x.on).length;
     const oldStage=mo.querySelector(':scope>.mo-stage');if(oldStage)oldStage.remove();   // kept in memory: if nothing in it changed it goes straight back (no rebuilt tiles, no reloaded icons = no flicker)
-    mo.innerHTML=`<div class=\"mo-tabs${TB.glow==='off'?' mt-noglow':''}\" style=\"${tabsVars(TB)}\">${tabs}</div><div class="mo-editbar"><span>Drag anything to move it · drag edges to resize · click it for its options</span>${nHid?`<button type="button" class="mo-hidbtn">Hidden items (${nHid})</button>`:''}<button type="button" class="mo-addbtn" data-ma="tile" title="Add a new mosaic (tile) to this category"><i class="fa-solid fa-plus"></i>&nbsp;Mosaic</button><button type="button" class="mo-addbtn" data-ma="mosaic" title="Add another category (a new tab with its own mosaics)"><i class="fa-solid fa-plus"></i>&nbsp;Category</button><button type="button" class="mo-delbtn" data-ma="delmosaic" title="Delete this category (the columns are not touched)"><i class="fa-solid fa-trash-can"></i>&nbsp;Category</button><button class="mo-reset" title="Pack this category's tiles automatically again">Reset layout</button></div>`;
+    mo.innerHTML=`<div class=\"mo-tabs${TB.glow==='off'?' mt-noglow':''}\" style=\"${tabsVars(TB)}${noCats?';display:none':''}\">${tabs}</div><div class="mo-editbar"><span>${noCats?'No mosaics yet: press + Mosaic to add one':'Drag anything to move it · drag edges to resize · click it for its options'}</span><button type="button" class="mo-hidbtn">Hidden items (${nHid})</button><button type="button" class="mo-addbtn" data-ma="tile" title="Add a new mosaic (tile) to this category"><i class="fa-solid fa-plus"></i>&nbsp;Mosaic</button><button type="button" class="mo-addbtn" data-ma="mosaic" title="Add another category (a new tab with its own mosaics)"><i class="fa-solid fa-plus"></i>&nbsp;Category</button>${noCats?'':`<button type="button" class="mo-delbtn" data-ma="delmosaic" title="Delete this category (the columns are not touched)"><i class="fa-solid fa-trash-can"></i>&nbsp;Category</button>`}<button class="mo-reset" title="Pack this category's tiles automatically again">Reset layout</button></div>`;
     renderSig=applyItems(p,true);
     try{window.moDropReopen&&window.moDropReopen();}catch(e){}
     // automatic tiles start on the first row under the clock / search / categories bar, so they line up in order below the header (never in the free corners beside it)
@@ -5383,7 +5410,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
       try{t.setPointerCapture(e.pointerId);}catch(_){}
       t.classList.add('drag');showGhost();return;
     }
-    const grid=t.parentElement,c=MCATS(cur())[+grid.dataset.ci],li=isW?-1:+t.dataset.li;if(!c||(!isW&&!c.links[li]))return;
+    const grid=t.parentElement,c=MCATS(cur())[+grid.dataset.ci]||(isW?{links:[]}:null),li=isW?-1:+t.dataset.li;if(!c||(!isW&&!c.links[li]))return;   // with no category at all the page items (edit button, clock...) still work
     e.preventDefault();
     const L=layoutOf(c);L.placed.forEach(q=>{c.links[q.li].mo={x:q.x,y:q.y,w:q.w,h:q.h};});
     {const pp=cur();pp.moG=pp.moG||{};ITEMS.forEach(q=>{pp.moG[q.key]={x:q.x,y:q.y,w:q.w,h:q.h};});}save();   // freeze the current arrangement so nothing jumps
@@ -5753,7 +5780,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     });
     const obst=[],G={},saved=p.moG||{};
     const free=it=>it.bd==='np'||it.bd==='weather',blk=(it,g)=>free(it)?innerOf(p,it.key,g,it):g;
-    vis.forEach(it=>{const f=fit(saved[it.key]);if(!f)return;const g=it.icon?{x:f.x,y:f.y,w:1,h:1}:f;if(!free(it)&&obst.some(q=>ov(q,g)))return;G[it.key]=g;obst.push(blk(it,g));});
+    vis.forEach(it=>{let f=fit(saved[it.key]);if(!f)return;if(it.bd==='clock'){const cw=clamp(Math.ceil((it.nw+gap)/cell),1,COLS),ch=clamp(Math.ceil((it.nh+gap)/cellY),1,ROWS);f={x:Math.min(f.x,COLS-cw),y:Math.min(f.y,ROWS-ch),w:cw,h:ch};}const g=it.icon?{x:f.x,y:f.y,w:1,h:1}:f;if(!free(it)&&obst.some(q=>ov(q,g)))return;G[it.key]=g;obst.push(blk(it,g));});
     const order=['profile','edit','settings'].concat(vis.filter(i=>/^ql/.test(i.key)).map(i=>i.key),['clock','search','tabs','weather','np']);
     order.forEach(key=>{
       const it=vis.find(i=>i.key===key);if(!it||G[key])return;
@@ -5763,7 +5790,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
         const k=COLS/36,D={clock:[5,2],search:[7,1],tabs:[16,2]};let d=D[key];
         if(key==='weather'&&it.el.classList.contains('wx-empty'))d=[4,2];
         if(key==='np'&&it.el.classList.contains('np-hidden'))d=[4,2];
-        if(d){w=clamp(Math.round(d[0]*k),1,COLS);h=clamp(d[1],1,ROWS);}
+        if(key==='clock'){w=clamp(Math.ceil((it.nw+gap)/cell),1,COLS);h=clamp(Math.ceil((it.nh+gap)/cellY),1,ROWS);}else if(d){w=clamp(Math.round(d[0]*k),1,COLS);h=clamp(d[1],1,ROWS);}
       }
       const cx=Math.floor((COLS-w)/2);let px=0,py=0;
       if(key==='edit')px=COLS-2;else if(key==='settings')px=COLS-1;
@@ -5781,7 +5808,11 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     vis.forEach(it=>{
       const g=G[it.key];if(!g){it.el.classList.add('mo-gone');return;}
       const bw=g.w*GS+(g.w-1)*gap,bh=g.h*GH+(g.h-1)*gap,L0=gap+GX+g.x*cell,T0=gap+GY+g.y*cellY,st=it.el.style;
-      if(it.bd){   // clock, search, weather, now playing: the box fills the whole area, the contents are scaled to fit it (fonts, photos, everything)
+      if(it.bd==='clock'){   // the clock is exactly as big as its text (the time and date sizes in Settings decide it), no matter how many grid cells it covers
+        st.setProperty('--ix',L0+'px');st.setProperty('--iy',T0+'px');st.setProperty('--is','1');st.removeProperty('--iw');st.removeProperty('--ih');
+        it.fw=it.nw;it.fh=it.nh;
+        const fr=document.querySelector('#mosaic .mo-w[data-k="clock"]');if(fr){fr.style.width=it.nw+'px';fr.style.height=it.nh+'px';}
+      }else if(it.bd){   // clock, search, weather, now playing: the box fills the whole area, the contents are scaled to fit it (fonts, photos, everything)
         let nw=it.nw,nh=it.nh,vert=false;
         /* now playing keeps its normal layout: no switching to the stacked layout when the window gets bigger */
         const nb=it.bd==='np'&&it.el.querySelector('.np-box');if(nb)nb.classList.toggle('np-vert',vert);
@@ -5813,7 +5844,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
         st.setProperty('--ix',(L0+(bw-it.nw*s)/2)+'px');st.setProperty('--iy',(T0+(bh-it.nh*s)/2)+'px');st.setProperty('--is',String(s));
       }
       applyOp(p,it);
-      ITEMS.push({key:it.key,x:g.x,y:g.y,w:g.w,h:g.h,inn:it._in||null,name:it.name,icon:!!it.icon,act:it.act,kind:it.kind,hasOp:it.kind==='tabs'||!!it.bd});
+      ITEMS.push({key:it.key,fw:it.fw,fh:it.fh,x:g.x,y:g.y,w:g.w,h:g.h,inn:it._in||null,name:it.name,icon:!!it.icon,act:it.act,kind:it.kind,hasOp:it.kind==='tabs'||!!it.bd});
     });
     try{phLayout('wx');phLayout('np');}catch(e){}
     return ITEMS.map(q=>q.key+':'+q.x+','+q.y+','+q.w+','+q.h+(q.inn?'/'+q.inn.x+','+q.inn.y+','+q.inn.w+','+q.inn.h:'')).join('|');
@@ -5877,8 +5908,8 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     return `<div class="mo-w mo-w-in" data-k="${esc(q.key)}:in" title="${esc(q.name)} · info" style="grid-column:${o.x+1} / span ${o.w};grid-row:${o.y+1} / span ${o.h};margin:${m}">${hd}</div>`;
   }
   function frameHTML(q){
-    const handles=q.icon?'':['n','s','e','w','ne','nw','se','sw'].map(d=>`<span class="mo-h mo-h-${d}" data-d="${d}"></span>`).join('');
-    return `<div class="mo-w${q.inn?' mo-w-photo':''}${q.icon?' mo-w-icon':''}${q.kind==='tabs'?' mo-w-tabs':''}" data-k="${esc(q.key)}" title="${esc(q.name)}" style="grid-column:${q.x+1} / span ${q.w};grid-row:${q.y+1} / span ${q.h}">${handles}</div>`;
+    const handles=(q.icon||q.key==='clock')?'':['n','s','e','w','ne','nw','se','sw'].map(d=>`<span class="mo-h mo-h-${d}" data-d="${d}"></span>`).join('');
+    return `<div class="mo-w${q.inn?' mo-w-photo':''}${q.icon?' mo-w-icon':''}${q.kind==='tabs'?' mo-w-tabs':''}" data-k="${esc(q.key)}" title="${esc(q.name)}" style="grid-column:${q.x+1} / span ${q.w};grid-row:${q.y+1} / span ${q.h}${q.key==='clock'&&q.fw?`;justify-self:start;align-self:start;width:${q.fw}px;height:${q.fh}px`:''}">${handles}</div>`;
   }
   let rq=0;
   function refit(){
@@ -5985,7 +6016,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const catCol=(cats[curTab]&&cats[curTab].color)||'#38bdf8';
     const btnCol=T.bm==='custom'?`<div class="color-field cf-grad">${sw('mtp-ba',T.ba,'#38bdf8','Button color')}${ba2}</div>`:'';
     pop.classList.add('mo-wide');
-    b.innerHTML=`<div style="color:#999;font-size:.7rem;margin:0 0 6px;">Show category</div><div class="mo-pop-btns" style="margin-bottom:10px;">${cats.map((x,i)=>`<button type="button" data-tab="${i}" class="${i===curTab?'on':''}">${esc(x.title||'Untitled')}</button>`).join('')}<button type="button" data-a="addcat" title="Add a new category" style="font-weight:700">+</button></div>`+
+    b.innerHTML=`<div style="color:#999;font-size:.7rem;margin:0 0 6px;">Show category</div><div class="mo-pop-btns" style="margin-bottom:10px;">${cats.map((x,i)=>`<span class="mo-catwrap" style="display:inline-flex;align-items:stretch;gap:2px;"><button type="button" data-tab="${i}" class="${i===curTab?'on':''}">${esc(x.title||'Untitled')}</button><button type="button" data-delcat="${i}" class="del" title="Delete this category" style="padding:0 8px;font-weight:700;">&times;</button></span>`).join('')}<button type="button" data-a="addcat" title="Add a new category" style="font-weight:700">+</button></div>`+
     `<div style="color:#999;font-size:.7rem;margin:0 0 6px;">Category colors (tab, glow and background gradient)</div><div class="mo-set" style="margin-bottom:10px">${cats.map((x,i)=>`<div class="mo-sr"><span class="mo-sl">${esc(x.title||'Untitled')}</span><div class="mo-sc" style="display:flex;align-items:center;gap:10px;width:100%">${sw('mtp-cc'+i,x.color,'#38bdf8','Color of '+(x.title||'this category'))}${T.lm==='list'?`<div class="mo-cus"><input type="text" class="mo-cu" data-cu="${i}:url" value="${esc(x.url||'')}" placeholder="Left half link" title="Link opened by clicking the left half of the tab (if it is the only link, the whole tab)"><input type="text" class="mo-cu" data-cu="${i}:url2" value="${esc(x.url2||'')}" placeholder="Right half link" title="Link opened by clicking the right half of the tab"></div>`:''}</div></div>`).join('')}</div>`+
     `<div class="mo-set" style="margin-bottom:10px">`+
       row('Opacity',`<input type="range" data-f="op" min="0" max="1" step=".01" value="${op}"><b>${pct(op)}</b>`)+
@@ -6009,7 +6040,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
       if(t.t&&/^cc\d+$/.test(t.t)){const pp=cur(),cc=(MCATS(pp)||[])[+t.t.slice(2)];if(cc&&/^#[0-9a-f]{6}$/i.test(e.target.value)){cc.color=e.target.value;save();render();}return;}   // one colour per category
       if(t.t){let v=e.target.value;if(e.target.type==='range'){v=+v;const u=e.target.nextElementSibling;if(u)u.textContent=v+(t.t==='fs'?'%':'px');}set(t.t,v);}};
     pop.onchange=pop.oninput;
-    pop.onclick=e=>{const tb=e.target.closest('[data-tab]');if(tb){const pp=cur();{const o0=parseInt(pp.mosaicTab)||0,n0=parseInt(tb.dataset.tab)||0;window._moSwap=n0>o0?1:n0<o0?-1:undefined;}pp.mosaicTab=parseInt(tb.dataset.tab)||0;save();closePop();render();return;}
+    pop.onclick=e=>{const dc=e.target.closest('[data-delcat]');if(dc){const pp=cur(),old=pp.mosaicTab,n0=MCATS(pp).length;pp.mosaicTab=parseInt(dc.dataset.delcat)||0;window.moEditAct('delmosaic');const c2=MCATS(cur());if(c2.length===n0)pp.mosaicTab=old;if(c2.length){openTabsPop(k,b,op,Math.min(parseInt(cur().mosaicTab)||0,c2.length-1),c2);placePop();}else closePop();return;}const tb=e.target.closest('[data-tab]');if(tb){const pp=cur();{const o0=parseInt(pp.mosaicTab)||0,n0=parseInt(tb.dataset.tab)||0;window._moSwap=n0>o0?1:n0<o0?-1:undefined;}pp.mosaicTab=parseInt(tb.dataset.tab)||0;save();closePop();render();return;}
       const sg=e.target.closest('[data-ts]');if(sg){const [kk,vv]=sg.dataset.ts.split(':');if(kk==='bm'&&vv==='custom'&&!hx((cur().moTabs||{}).ba)){const pp0=cur();pp0.moTabs=pp0.moTabs||{};pp0.moTabs.ba=catCol;}set(kk,vv);openTabsPop(k,b,op,curTab,cats);placePop();return;}
       const ta=e.target.closest('[data-ta]');if(ta){const pp=cur(),a=ta.dataset.ta;
         if(a==='ba2on'){const T2=pp.moTabs||{};set('ba2',autoColor2(/^#[0-9a-f]{6}$/i.test(T2.ba||'')?T2.ba:'#38bdf8'));}
@@ -6033,7 +6064,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const cats=(MCATS(p)||[]),curTab=parseInt(p.mosaicTab)||0;
     if(q.kind==='tabs'){openTabsPop(k,b,op,curTab,cats);return;}
     b.innerHTML=(q.kind==='tabs'?`<div style=\"color:#999;font-size:.7rem;margin:0 0 6px;\">Show category</div><div class="mo-pop-btns" style="margin-bottom:10px;">${cats.map((x,i)=>`<button type="button" data-tab="${i}" class="${i===curTab?'on':''}">${esc(x.title||'Untitled')}</button>`).join('')}</div>`:'')+(q.hasOp?prow('Opacity','op',0,1,.01,op,pct(op)):'')+(q.key==='weather'?`<div style="color:#999;font-size:.7rem;margin:6px 0 6px;">Align content in the field (up and down stays as it is)</div><div class="mo-pop-btns" style="margin-bottom:10px;">${[['','Center'],['left','Left'],['right','Right']].map(([v,t])=>`<button type="button" data-wa="${v}" class="${(p.moWxAlign||'')===v?'on':''}">${t}</button>`).join('')}</div>`:'')+
-      `<div style="color:#777;font-size:.7rem;margin:0 0 8px;">Drag it to move it${q.icon?'':' · drag its edges to resize it'}. It always stays on the grid.${q.inn?' The info field inside it moves and resizes the same way.':''}</div><div class="mo-pop-btns"><button type="button" data-a="reset">Reset</button>${q.kind==='tabs'?'':'<button type="button" class="del" data-a="del"><i class="fa-solid fa-trash-can"></i>&nbsp; Delete</button>'}</div>`;
+      `<div style="color:#777;font-size:.7rem;margin:0 0 8px;">Drag it to move it${q.icon?'':(q.key==='clock'?' · its size follows the Time and Date sizes in Settings':' · drag its edges to resize it')}. It always stays on the grid.${q.inn?' The info field inside it moves and resizes the same way.':''}</div><div class="mo-pop-btns"><button type="button" data-a="reset">Reset</button>${q.kind==='tabs'?'':'<button type="button" class="del" data-a="del"><i class="fa-solid fa-trash-can"></i>&nbsp; Delete</button>'}</div>`;
     pop.oninput=e=>{if(!(e.target.dataset&&e.target.dataset.f==='op'))return;const v=+e.target.value,pp=cur();ws(pp,k).op=v;e.target.nextElementSibling.textContent=pct(v);const it2=collect().find(z=>z.key===k);if(it2)applyOp(pp,it2);save();};
     pop.onclick=e=>{const tb=e.target.closest('[data-tab]');if(tb){const pp=cur();{const o0=parseInt(pp.mosaicTab)||0,n0=parseInt(tb.dataset.tab)||0;window._moSwap=n0>o0?1:n0<o0?-1:undefined;}pp.mosaicTab=parseInt(tb.dataset.tab)||0;save();closePop();render();return;}
       const wa=e.target.closest('[data-wa]');if(wa){const pp=cur(),v=wa.dataset.wa;if(v)pp.moWxAlign=v;else delete pp.moWxAlign;save();render();pop.querySelectorAll('[data-wa]').forEach(x=>x.classList.toggle('on',x===wa));return;}
@@ -6048,11 +6079,30 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const fr=document.querySelector(`#mosaic .mo-w[data-k="${base}:in"]`);
     openWPop(base,fr?fr.getBoundingClientRect():null);
   }
+  // every item that can live on the page: the ones that are on (or hidden with Delete) and the ones that are switched off in Settings
+  function hidEntries(p){
+    const hid=k=>!!(p.moW&&p.moW[k]&&p.moW[k].hidden);
+    const core=[
+      {k:'clock',name:'Clock',flag:p.showClock!==false,set:q=>{q.showClock=true;}},
+      {k:'search',name:'Search bar',flag:p.showSearch!==false,set:q=>{q.showSearch=true;}},
+      {k:'weather',name:'Weather',flag:!!p.showWeather,set:q=>{q.showWeather=true;}},
+      {k:'np',name:'Now playing',flag:!!p.showNP,set:q=>{q.showNP=true;},note:(()=>{try{return npIdent(p)?'':'needs a ListenBrainz user (Settings)';}catch(e){return '';}})()},
+      {k:'tabs',name:'Categories bar',flag:true,set:()=>{}}
+    ];
+    const known=core.map(x=>x.k),out=core.map(x=>({k:x.k,name:x.name,on:x.flag&&!hid(x.k),note:x.note||'',set:x.set}));
+    Object.keys(p.moW||{}).filter(k=>!known.includes(k)&&p.moW[k]&&p.moW[k].hidden).forEach(k=>out.push({k,name:p.moW[k].name||k,on:false,note:'',set:()=>{}}));
+    return out;
+  }
   function openHiddenPop(btn){
-    const p=cur(),ks=Object.keys(p.moW||{}).filter(k=>p.moW[k]&&p.moW[k].hidden);
+    const p=cur(),es=hidEntries(p);
     const b=mkPop('Hidden items',btn.getBoundingClientRect());
-    b.innerHTML=ks.length?`<div class="mo-pop-btns">${ks.map(k=>`<button type="button" data-k="${esc(k)}"><i class="fa-solid fa-eye"></i>&nbsp; Show ${esc(p.moW[k].name||k)}</button>`).join('')}</div>`:'<div style="color:#777;">Nothing is hidden.</div>';
-    pop.onclick=e=>{if(e.target.closest('[data-a="close"]')){closePop();return;}const x=e.target.closest('[data-k]');if(!x)return;const pp=cur();if(pp.moW&&pp.moW[x.dataset.k]){delete pp.moW[x.dataset.k].hidden;delete pp.moW[x.dataset.k].name;}save();closePop();render();};
+    b.innerHTML=`<div class="mo-pop-btns" style="flex-direction:column;align-items:stretch;">${es.map(x=>x.on?`<button type="button" disabled style="opacity:.45;cursor:default;"><i class="fa-solid fa-check"></i>&nbsp; ${esc(x.name)} (shown)</button>`:`<button type="button" data-k="${esc(x.k)}"><i class="fa-solid fa-eye"></i>&nbsp; Show ${esc(x.name)}${x.note?` <small style="opacity:.6">· ${esc(x.note)}</small>`:''}</button>`).join('')}</div>`;
+    pop.onclick=e=>{if(e.target.closest('[data-a="close"]')){closePop();return;}const bt=e.target.closest('[data-k]');if(!bt)return;const pp=cur(),ent=hidEntries(pp).find(z=>z.k===bt.dataset.k);if(!ent)return;
+      if(pp.moW&&pp.moW[ent.k]){delete pp.moW[ent.k].hidden;delete pp.moW[ent.k].name;}
+      ent.set(pp);save();closePop();
+      try{saveAndRender();tickClock();updateWeather();}catch(err){}
+      try{if(document.getElementById('settings-modal').style.display==='flex')renderSettings();}catch(err){}
+      render();};
     placePop();
   }
   const TILE_KEYS=['moMapV','moBgMap','moAutoBg','moAutoSrc','moGrad','moGradPos','icC','icC2','icC2Last','moOp','moTC','moTC2','moTC2Last','moLC','moLC2','moLC2Last','moHead','moHA','moHH','moFit','moR','moLift','moZoom','moNC','tIconSz','tPhotoSz','moShape','moLbl'];
@@ -6094,8 +6144,20 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const hb=e.target.closest('.mo-hidbtn');
     if(hb){e.preventDefault();e.stopImmediatePropagation();openHiddenPop(hb);return;}
     if(e.target.closest('.mo-w')){e.preventDefault();return;}
+    // click on the empty background: the background options open in a window
+    if(!e.target.closest('.mo-tile,.mo-optw,.mo-opts,.mo-editbar,.mo-tabs,.mo-w,.modal,#overlay,.top-bar,#clock-display,#weather-area,#np-area,#search-bar-wrap,#search-form,#profile-nav-btn,#ql-nav,#weather-modal,#clock-popover,#wstat-popover,button,a,input,select,textarea,label')){
+      if(Date.now()-justDragged<400)return;   // the click that ends a drag is not a click on the background
+      e.preventDefault();e.stopPropagation();openBgPop(e.clientX,e.clientY);return;
+    }
     if(pop&&!e.target.closest('.mo-tile,.mo-optw'))closePop();
   },true);
+  function openBgPop(x,y){
+    const b=mkPop('Background',{left:x,right:x,top:y,bottom:y});
+    pop.oninput=null;
+    pop.onclick=e=>{if(e.target.closest('[data-a="close"]'))closePop();};
+    openPanelIn(b,'background','bg');
+    placePop();
+  }
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
   new MutationObserver(()=>{if(!document.body.classList.contains('edit-mode'))closePop();}).observe(document.body,{attributes:true,attributeFilter:['class']});
   window.moRender=render;window.moLayoutOf=layoutOf;
@@ -6106,10 +6168,15 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
       const nm=prompt('Name of the new category:','Category '+(cats.length+1));if(nm===null)return;
       const last=cats[cats.length-1],base=last?{font:last.font,fontStyle:last.fontStyle,fontSize:last.fontSize}:{};
       cats.push(Object.assign({title:(nm.trim()||'Category '+(cats.length+1)),color:['#3b82f6','#a855f7','#22c55e','#f59e0b','#ef4444','#06b6d4','#f43f5e','#eab308'][cats.length%8],url:'',links:[]},base));
+      if(p.moTabsAuto){delete p.moTabsAuto;if(p.moW&&p.moW.tabs){delete p.moW.tabs.hidden;delete p.moW.tabs.name;}}   // a real category: the bar comes back
       p.mosaicTab=cats.length-1;save();render();try{renderSettings();}catch(err){}return;
     }
     if(a==='tile'){
-      const c=cats[ti];if(!c){window.moEditAct('mosaic');return;}
+      if(!cats[ti]){   // no category yet: a plain one is made for the mosaics, and the (empty) categories bar stays hidden until a real category is added
+        cats.push({title:'Mosaics',color:'#38bdf8',url:'',links:[]});ti=cats.length-1;p.mosaicTab=ti;
+        const w=ws(p,'tabs');if(!w.hidden){w.hidden=true;w.name='Categories bar';p.moTabsAuto=true;}
+      }
+      const c=cats[ti];
       c.links.push(Object.assign({name:'New Link',url:'',color:state.linkColor,linkIcon:{type:'none',src:''}},newLinkFont(c)));
       const li=c.links.length-1;save();render();
       requestAnimationFrame(()=>{const L=layoutOf(c);if(L.placed.some(q=>q.li===li))openTilePop(ti,li);});return;
