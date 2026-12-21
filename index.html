@@ -5,11 +5,11 @@
 <title>Startpage</title>
 <style>body{visibility:hidden}/* top bar icons and pictures: one shared square, filled edge to edge (a quick link can be resized in its settings) */
 .top-bar .nav-link{width:1.5rem;height:1.5rem}
-body.layout-mosaic .top-bar .nav-link.mo-item.mo-icon{width:1.9rem!important;height:1.9rem!important}
+body.layout-mosaic .top-bar .nav-link.mo-item.mo-icon{width:var(--iw,1.9rem)!important;height:var(--ih,1.9rem)!important}
 .top-bar .nav-link{overflow:hidden}
-.top-bar .nav-link img,.top-bar #profile-nav-btn img{width:100%!important;height:100%!important;object-fit:var(--ic-fit,cover);box-sizing:border-box;border:0;flex-shrink:0;transform:scale(var(--ic-z,1))}
-.top-bar .nav-link i.ic-fit{display:block;width:100%;height:100%;flex-shrink:0;transform:scale(var(--ic-z,1))}
-.top-bar .nav-link i.ic-fit::before{content:none}
+.top-bar .nav-link img,.top-bar #profile-nav-btn img{width:100%!important;height:100%!important;object-fit:var(--ic-fit,cover);box-sizing:border-box;border:0;flex-shrink:0;transform:scale(calc(var(--ic-z,1) * var(--ic-k,.8)))}
+.top-bar .nav-link i.ic-fit{display:block;width:100%;height:100%;flex-shrink:0;transform:scale(calc(var(--ic-z,1) * var(--ic-k,.8)))}
+.top-bar .nav-link i.ic-fit::before,#weather-grid i.ic-crop::before{content:none}
 .top-bar .nav-link i.ic-fit svg{display:block;width:100%;height:100%;fill:currentColor;overflow:visible}
 </style>
 <link id="favicon-link" rel="icon" type="image/x-icon" href="">
@@ -6051,7 +6051,8 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
              if(oy>0.5){py=Math.max(1,py-oy/2-0.5);st.setProperty('--mt-py',py+'px');}}}}
       }else{
         const s=Math.max(.05,Math.min(bw/it.nw,bh/it.nh,4));
-        st.setProperty('--ix',(L0+(bw-it.nw*s)/2)+'px');st.setProperty('--iy',(T0+(bh-it.nh*s)/2)+'px');st.setProperty('--is',String(s));
+        if(it.icon&&it.el.closest('.top-bar')){st.setProperty('--ix',L0+'px');st.setProperty('--iy',T0+'px');st.setProperty('--is','1');st.setProperty('--iw',bw+'px');st.setProperty('--ih',bh+'px');}
+        else{st.setProperty('--ix',(L0+(bw-it.nw*s)/2)+'px');st.setProperty('--iy',(T0+(bh-it.nh*s)/2)+'px');st.setProperty('--is',String(s));}
       }
       applyOp(p,it);
       ITEMS.push({key:it.key,fw:it.fw,fh:it.fh,x:g.x,y:g.y,w:g.w,h:g.h,inn:it._in||null,name:it.name,icon:!!it.icon,act:it.act,kind:it.kind,hasOp:it.kind==='tabs'||!!it.bd});
@@ -6073,6 +6074,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
   }
   function wxExact(vis,G,gap){
     try{
+      return 0;   // the weather fills its field (width or height, whichever is reached first)
       const wi=document.querySelector('#weather-grid .wx-ctrig>i');if(!wi)return 0;
       const gw=glyphInk(wi);if(!gw)return 0;
       let sum=0,n=0;
@@ -6092,7 +6094,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     if(q.hasIN){st.setProperty('--in-x',(q.inx/sc)+'px');st.setProperty('--in-y',(q.iny/sc)+'px');st.setProperty('--in-w',(q.iw_/sc)+'px');st.setProperty('--in-h',(q.ih_/sc)+'px');}
     if(window._moRect&&window._moRect.wx)window._moRect.wx.s=sc;
   }catch(e){}};
-  function wxMargin(){return .18*Math.min(GS,GH);}   // an icon button's glyph sits about 18% of a cell in from the edge of its field
+  function wxMargin(){return .1*Math.min(GS,GH);}   // an icon button's glyph sits about 18% of a cell in from the edge of its field
   function innerOf(p,key,g0,it){
     const off=photoOff(key),g=off?{x:0,y:0,w:COLS,h:ROWS}:g0;   // photo off: the whole grid is the room of the info field
     const sv=p.moIn&&p.moIn[key];let r;
@@ -6507,11 +6509,36 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
       cv.font=font;const m=cv.measureText(ch),l=m.actualBoundingBoxLeft,a=m.actualBoundingBoxAscent,w=l+m.actualBoundingBoxRight,h=a+m.actualBoundingBoxDescent;
       if(!(w>0&&h>0))return;
       const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),t=document.createElementNS(NS,'text');
-      svg.setAttribute('viewBox',[-l,-a,w,h].join(' '));t.textContent=ch;t.style.font=font;svg.appendChild(t);
+      svg.setAttribute('viewBox',[-l,-a,w,h].join(' '));svg.setAttribute('preserveAspectRatio','none');t.textContent=ch;t.style.font=font;svg.appendChild(t);
       i.appendChild(svg);i.classList.add('ic-fit');
     }).catch(()=>{});
   }
   const all=()=>bar.querySelectorAll('.nav-link i').forEach(fit);
+  // small weather in Mosaic: crop the symbol and the temperature to their visible shapes, same height, so they can touch the field edges
+  function crop(el,ch,font,H,done){
+    document.fonts.load(font,ch).catch(()=>[]).then(()=>{
+      if(!el.isConnected||el.dataset.crop)return;
+      cv.font=font;const m=cv.measureText(ch),l=m.actualBoundingBoxLeft,a=m.actualBoundingBoxAscent,w=l+m.actualBoundingBoxRight,h=a+m.actualBoundingBoxDescent;
+      if(!(w>0&&h>0))return;
+      const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),t=document.createElementNS(NS,'text');
+      svg.setAttribute('viewBox',[-l,-a,w,h].join(' '));svg.style.cssText='display:block;width:100%;height:100%;fill:currentColor;overflow:visible';
+      t.textContent=ch;t.style.font=font;t.style.letterSpacing='0';svg.appendChild(t);
+      done();el.dataset.crop='1';el.appendChild(svg);
+      Object.assign(el.style,{display:'block',flex:'none',height:H+'px',width:(H*w/h)+'px'});
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+  function weather(){
+    if(!document.body.classList.contains('layout-mosaic'))return;
+    const box=document.querySelector('#weather-grid .wx-ctrig');if(!box)return;
+    const i=box.querySelector(':scope>i'),n=box.querySelector(':scope>.wx-cnow');if(!i||!n||i.dataset.crop||n.dataset.crop)return;
+    const ns=getComputedStyle(n),H=parseFloat(ns.fontSize),is=getComputedStyle(i,'::before'),ch=(is.content||'').replace(/^["']|["']$/g,''),txt=n.textContent.trim();
+    if(!(H>0))return;
+    if(txt)crop(n,txt,ns.fontStyle+' '+ns.fontWeight+' 100px '+ns.fontFamily,H,()=>{n.textContent='';});
+    if(ch&&ch!=='none'&&ch!=='normal')crop(i,ch,is.fontWeight+' 100px '+is.fontFamily,H,()=>i.classList.add('ic-crop'));
+  }
+  const wg=document.getElementById('weather-grid');if(wg)new MutationObserver(weather).observe(wg,{childList:true,subtree:true});
+  new MutationObserver(weather).observe(document.body,{attributes:true,attributeFilter:['class']});weather();
   new MutationObserver(all).observe(bar,{childList:true,subtree:true});
   document.fonts.addEventListener('loadingdone',all);window.addEventListener('load',all);all();
 })();
