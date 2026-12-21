@@ -546,6 +546,7 @@ input[type="range"]::-moz-range-thumb{width:13px;height:13px;background:var(--mo
 #clock-display.clock-docked.cd-right{margin-right:calc(0.35rem - 12px)}
 #clock-display{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;line-height:1.2;pointer-events:auto;cursor:pointer;isolation:isolate;background-color:rgba(var(--clock-rgb),calc(var(--clock-backdrop) * var(--clock-solid,1)));background-image:var(--clock-img,none);background-origin:border-box;background-repeat:no-repeat;border-radius:var(--widget-radius);padding:4px 12px;transition:background 0.3s}
 #clock-time{font-size:1rem;letter-spacing:1px;font-variant-numeric:tabular-nums}
+body.layout-mosaic #clock-display.mo-item{padding:0}
 .mo-tab.mo-hit{outline:2px dashed #fff;outline-offset:3px;filter:brightness(1.3)}.mo-srt-src{opacity:.3!important}
 .mo-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.mo-chip{padding:5px 10px;border:1px dashed #555;border-radius:8px;color:#bbb;font-size:.72rem;transition:background .12s,border-color .12s,color .12s}.mo-chip.mo-hit{border-color:#fff;border-style:solid;color:#fff;background:#ffffff22}
 .mo-lrows{display:flex;flex-direction:column;gap:5px;max-height:320px;overflow:auto}.mo-lrow{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid #2a2a2a;border-radius:8px;background:#151515;cursor:pointer}.mo-lrow:hover{border-color:#555}
@@ -3897,6 +3898,30 @@ function setGradDir(d){const p=cur();p.gradDir=d;paintGradDirs();saveAndRender()
 function updateBgImg(v){const p=cur();p.bgImg=v;if(v)p.bgMode='photo';saveAndRender();renderSettings();}
 
 // ── Clock ──
+// Mosaic: the clock box is trimmed to the glyphs that are really drawn (no empty line space above, below or beside the digits), so its field is exactly as big as what you see
+let _inkCtx=null;
+function inkMeasure(elm,text,perChar){
+  const cs=getComputedStyle(elm),fs=parseFloat(cs.fontSize)||16;
+  _inkCtx=_inkCtx||document.createElement('canvas').getContext('2d');const c=_inkCtx;
+  c.font=`${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+  try{c.letterSpacing=(cs.letterSpacing&&cs.letterSpacing!=='normal')?cs.letterSpacing:'0px';}catch(e){}
+  let A=0,D=0,fA=0,fD=0,lb=Infinity,rb=Infinity;
+  (perChar?String(text).split(''):[String(text)]).forEach(t=>{const m=c.measureText(t);A=Math.max(A,m.actualBoundingBoxAscent);D=Math.max(D,m.actualBoundingBoxDescent);fA=m.fontBoundingBoxAscent;fD=m.fontBoundingBoxDescent;lb=Math.min(lb,-m.actualBoundingBoxLeft);rb=Math.min(rb,m.width-m.actualBoundingBoxRight);});
+  return {A,D,fA,fD,lb:Math.max(0,lb),rb:Math.max(0,rb)};
+}
+function inkClearEl(e){['lineHeight','height','position','top','marginLeft','marginRight'].forEach(k=>{e.style[k]='';});}
+function inkClearClock(el,te,de){inkClearEl(te);inkClearEl(de);el.style.gap='';}
+function inkTrim(elm,v,h){
+  if(![v.A,v.D,v.fA,v.fD].every(Number.isFinite)||v.A+v.D<=0){inkClearEl(elm);return;}
+  const H=v.A+v.D,off=v.A-(H/2+(v.fA-v.fD)/2),s=elm.style;
+  s.lineHeight=H+'px';s.height=H+'px';s.position='relative';s.top=off+'px';
+  s.marginLeft=h?(-h.lb)+'px':'';s.marginRight=h?(-h.rb)+'px':'';
+}
+function inkFitClock(el,te,de,showDate){
+  inkTrim(te,inkMeasure(te,'0123456789:',false),inkMeasure(te,'0123456789',true));
+  if(showDate){const t=de.textContent||'';inkTrim(de,inkMeasure(de,'ÁMgjpqy|0',false),t?inkMeasure(de,t,false):null);el.style.gap=(parseFloat(getComputedStyle(de).fontSize)||16)*0.35+'px';}
+  else{inkClearEl(de);el.style.gap='';}
+}
 function tickClock(){
   const p=cur();const el=document.getElementById('clock-display');if(!el)return;
   const show=p.showClock!==false;el.style.display=show?'flex':'none';if(!show)return;el.style.flexDirection=p.clockDateFirst?'column-reverse':'column';
@@ -3920,7 +3945,9 @@ function tickClock(){
     else if(fmt==='mdy'){const d2=String(n.getDate()).padStart(2,'0'),m2=String(n.getMonth()+1).padStart(2,'0');de.textContent=`${m2}-${d2}-${n.getFullYear()}`;}
     else if(fmt==='iso')de.textContent=n.toISOString().slice(0,10);
     else de.textContent=n.toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});}
+  try{if(document.body.classList.contains('layout-mosaic'))inkFitClock(el,te,de,sd);else inkClearClock(el,te,de);}catch(e){}
 }
+try{if(document.fonts){document.fonts.ready.then(()=>{try{tickClock();}catch(e){}});document.fonts.addEventListener('loadingdone',()=>{try{tickClock();}catch(e){}});}}catch(e){}
 
 // ── Tab meta / Favicon ──
 function emojiToFavicon(e){return'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="26" font-size="28">${e}</text></svg>`);}
@@ -5178,7 +5205,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const f=C/oc,fy=ROWS/orow;
     (MCATS(p)||[]).forEach(c=>(c.links||[]).forEach(l=>{if(!l.mo)return;const w=Math.max(1,Math.round(l.mo.w*f)),h=Math.max(1,Math.round(l.mo.h*fy));l.mo={x:Math.min(Math.round(l.mo.x*f),Math.max(0,COLS-w)),y:Math.min(Math.round(l.mo.y*fy),Math.max(0,ROWS-h)),w:Math.min(w,COLS),h:Math.min(h,ROWS)};}));
     (MCATS(p)||[]).forEach(c=>{const ls=c.links||[];ls.forEach((l,i)=>{if(l.mo&&ls.some((q,j)=>j<i&&q.mo&&ov(l.mo,q.mo)))delete l.mo;});});
-    if(p.moG)Object.keys(p.moG).forEach(k=>{const o=p.moG[k];if(!o)return;const w=Math.max(1,Math.round(o.w*f)),h=Math.max(1,Math.round(o.h*fy));p.moG[k]={x:Math.min(Math.round(o.x*f),Math.max(0,COLS-w)),y:Math.min(Math.round(o.y*fy),Math.max(0,ROWS-h)),w:Math.min(w,COLS),h:Math.min(h,ROWS)};});
+    if(p.moG)Object.keys(p.moG).forEach(k=>{const o=p.moG[k];if(!o)return;const w=Math.max(1,Math.round(o.w*f)),h=Math.max(1,Math.round(o.h*fy));p.moG[k]=Object.assign({x:Math.min(Math.round(o.x*f),Math.max(0,COLS-w)),y:Math.min(Math.round(o.y*fy),Math.max(0,ROWS-h)),w:Math.min(w,COLS),h:Math.min(h,ROWS)},o.fix?{fix:true}:{});});
     if(p.moIn)Object.keys(p.moIn).forEach(k=>{const o=p.moIn[k];if(!o)return;p.moIn[k]={dx:Math.round((+o.dx||0)*f),dy:Math.round((+o.dy||0)*fy),w:Math.max(1,Math.round(o.w*f)),h:Math.max(1,Math.round(o.h*fy))};});
     save();render();syncMo();
   };
@@ -5423,7 +5450,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const grid=t.parentElement,c=MCATS(cur())[+grid.dataset.ci]||(isW?{links:[]}:null),li=isW?-1:+t.dataset.li;if(!c||(!isW&&!c.links[li]))return;   // with no category at all the page items (edit button, clock...) still work
     e.preventDefault();
     const L=layoutOf(c);L.placed.forEach(q=>{c.links[q.li].mo={x:q.x,y:q.y,w:q.w,h:q.h};});
-    {const pp=cur();pp.moG=pp.moG||{};ITEMS.forEach(q=>{pp.moG[q.key]={x:q.x,y:q.y,w:q.w,h:q.h};});}save();   // freeze the current arrangement so nothing jumps
+    {const pp=cur();pp.moG=pp.moG||{};ITEMS.forEach(q=>{const o=pp.moG[q.key];pp.moG[q.key]=Object.assign({x:q.x,y:q.y,w:q.w,h:q.h},o&&o.fix?{fix:true}:{});});}save();   // freeze the current arrangement so nothing jumps
     const me=isW?ITEMS.find(q=>q.key===wk):L.placed.find(q=>q.li===li);if(!me)return;
     const r=grid.getBoundingClientRect(),cs=getComputedStyle(grid),gx=parseFloat(cs.columnGap)||0,gy=parseFloat(cs.rowGap)||0;
     drag={isW,wk,mode:hd?'resize':'move',dir:hd?hd.dataset.d:'',t,ci:+grid.dataset.ci,li,sx:e.clientX,sy:e.clientY,o:{x:me.x,y:me.y,w:me.w,h:me.h},n:{x:me.x,y:me.y,w:me.w,h:me.h},last:{x:me.x,y:me.y,w:me.w,h:me.h},
@@ -5459,7 +5486,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     document.querySelectorAll('.mo-tab.mo-hit').forEach(x=>x.classList.remove('mo-hit'));
     if(!cancel&&!d.isW&&d.mode==='move'&&d.tabHit!=null&&d.tabHit!==d.ci){moveLinkToCat(d.ci,d.li,d.tabHit);return;}
     const fin=cancel?null:(d.mode==='resize'?d.last:(d.ok?d.n:null));
-    if(fin&&(fin.x!==d.o.x||fin.y!==d.o.y||fin.w!==d.o.w||fin.h!==d.o.h)){const g={x:fin.x,y:fin.y,w:fin.w,h:fin.h};if(d.inner){const q=ITEMS.find(z=>z.key===d.inner),pp=cur();if(q){pp.moIn=pp.moIn||{};pp.moIn[d.inner]={dx:g.x-q.x,dy:g.y-q.y,w:g.w,h:g.h};}}else if(d.isW){const pp=cur();pp.moG=pp.moG||{};pp.moG[d.wk]=g;if(d.innAbs&&d.mode==='resize'){const I=d.innAbs;pp.moIn=pp.moIn||{};pp.moIn[d.wk]={dx:I.x-g.x,dy:I.y-g.y,w:I.w,h:I.h};}}else MCATS(cur())[d.ci].links[d.li].mo=g;save();}
+    if(fin&&(fin.x!==d.o.x||fin.y!==d.o.y||fin.w!==d.o.w||fin.h!==d.o.h)){const g={x:fin.x,y:fin.y,w:fin.w,h:fin.h};if(d.inner){const q=ITEMS.find(z=>z.key===d.inner),pp=cur();if(q){pp.moIn=pp.moIn||{};pp.moIn[d.inner]={dx:g.x-q.x,dy:g.y-q.y,w:g.w,h:g.h};}}else if(d.isW){const pp=cur();pp.moG=pp.moG||{};{const o=pp.moG[d.wk],keep=(o&&o.fix)||(d.mode==='resize'&&(d.wk==='clock'||d.wk==='search'));pp.moG[d.wk]=keep?Object.assign(g,{fix:true}):g;}if(d.innAbs&&d.mode==='resize'){const I=d.innAbs;pp.moIn=pp.moIn||{};pp.moIn[d.wk]={dx:I.x-g.x,dy:I.y-g.y,w:I.w,h:I.h};}}else MCATS(cur())[d.ci].links[d.li].mo=g;save();}
     render();
     if(!d.moved&&!cancel){if(d.isW)wClick(d.wk);else openTilePop(d.ci,d.li);}
   }
@@ -5911,8 +5938,9 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
       return true;
     });
     const obst=[],G={},saved=p.moG||{};
+    const hugOn=it=>(it.bd==='clock'||it.bd==='search')&&!(saved[it.key]&&saved[it.key].fix);   // exact size of its content, until it is resized by hand
     const free=it=>it.bd==='np'||it.bd==='weather',blk=(it,g)=>free(it)?innerOf(p,it.key,g,it):g;
-    vis.forEach(it=>{let f=fit(saved[it.key]);if(!f)return;if(it.bd==='clock'){const cw=clamp(Math.ceil((it.nw+gap)/cell),1,COLS),ch=clamp(Math.ceil((it.nh+gap)/cellY),1,ROWS);f={x:Math.min(f.x,COLS-cw),y:Math.min(f.y,ROWS-ch),w:cw,h:ch};}const g=it.icon?{x:f.x,y:f.y,w:1,h:1}:f;if(!free(it)&&obst.some(q=>ov(q,g)))return;G[it.key]=g;obst.push(blk(it,g));});
+    vis.forEach(it=>{let f=fit(saved[it.key]);if(!f)return;if(hugOn(it)){const cw=clamp(Math.ceil((it.nw+gap)/cell),1,COLS),ch=clamp(Math.ceil((it.nh+gap)/cellY),1,ROWS);f={x:Math.min(f.x,COLS-cw),y:Math.min(f.y,ROWS-ch),w:cw,h:ch};}const g=it.icon?{x:f.x,y:f.y,w:1,h:1}:f;if(!free(it)&&obst.some(q=>ov(q,g)))return;G[it.key]=g;obst.push(blk(it,g));});
     const order=['profile','edit','settings'].concat(vis.filter(i=>/^ql/.test(i.key)).map(i=>i.key),['clock','search','tabs','weather','np']);
     order.forEach(key=>{
       const it=vis.find(i=>i.key===key);if(!it||G[key])return;
@@ -5922,7 +5950,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
         const k=COLS/36,D={clock:[5,2],search:[7,1],tabs:[16,2]};let d=D[key];
         if(key==='weather'&&it.el.classList.contains('wx-empty'))d=[4,2];
         if(key==='np'&&it.el.classList.contains('np-hidden'))d=[4,2];
-        if(key==='clock'){w=clamp(Math.ceil((it.nw+gap)/cell),1,COLS);h=clamp(Math.ceil((it.nh+gap)/cellY),1,ROWS);}else if(d){w=clamp(Math.round(d[0]*k),1,COLS);h=clamp(d[1],1,ROWS);}
+        if(hugOn(it)){w=clamp(Math.ceil((it.nw+gap)/cell),1,COLS);h=clamp(Math.ceil((it.nh+gap)/cellY),1,ROWS);}else if(d){w=clamp(Math.round(d[0]*k),1,COLS);h=clamp(d[1],1,ROWS);}
       }
       const cx=Math.floor((COLS-w)/2);let px=0,py=0;
       if(key==='edit')px=COLS-2;else if(key==='settings')px=COLS-1;
@@ -5940,10 +5968,10 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     vis.forEach(it=>{
       const g=G[it.key];if(!g){it.el.classList.add('mo-gone');return;}
       const bw=g.w*GS+(g.w-1)*gap,bh=g.h*GH+(g.h-1)*gap,L0=gap+GX+g.x*cell,T0=gap+GY+g.y*cellY,st=it.el.style;
-      if(it.bd==='clock'){   // the clock is exactly as big as its text (the time and date sizes in Settings decide it), no matter how many grid cells it covers
+      if(hugOn(it)){   // exactly as big as its content (for the clock: the Time and Date sizes in Settings), whatever number of grid cells it covers
         st.setProperty('--ix',L0+'px');st.setProperty('--iy',T0+'px');st.setProperty('--is','1');st.removeProperty('--iw');st.removeProperty('--ih');
         it.fw=it.nw;it.fh=it.nh;
-        const fr=document.querySelector('#mosaic .mo-w[data-k="clock"]');if(fr){fr.style.width=it.nw+'px';fr.style.height=it.nh+'px';}
+        const fr=document.querySelector('#mosaic .mo-w[data-k="'+it.key+'"]');if(fr){fr.style.width=it.nw+'px';fr.style.height=it.nh+'px';}
       }else if(it.bd){   // clock, search, weather, now playing: the box fills the whole area, the contents are scaled to fit it (fonts, photos, everything)
         let nw=it.nw,nh=it.nh,vert=false;
         /* now playing keeps its normal layout: no switching to the stacked layout when the window gets bigger */
@@ -5951,7 +5979,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
         let IN=null,iw_=bw,ih_=bh;
         if(it.bd==='weather'||it.bd==='np'){IN=innerOf(p,it.key,g,it);iw_=IN.w*GS+(IN.w-1)*gap;ih_=IN.h*GH+(IN.h-1)*gap;}   // the info is fitted into its own inner field
         it._in=IN;
-        const M_=it.bd==='weather'?wxMargin():0,s=it.bd==='weather'?(wxExact(vis,G,gap)||Math.max(.05,Math.min(6,(ih_-2*M_)/nh,(iw_-2*M_)/nw))):(it.bd==='np')?Math.max(.05,Math.min(6,ih_/nh,(IN&&photoOff(it.key)?(COLS*GS+(COLS-1)*gap):bw)/nw)):Math.max(.05,Math.min(bw/nw,bh/nh,6));   // weather / now playing: real size (set by their font sizes), never blown up with the window
+        const M_=it.bd==='weather'?wxMargin():0,s=it.bd==='weather'?(wxExact(vis,G,gap)||Math.max(.05,Math.min(6,(ih_-2*M_)/nh,(iw_-2*M_)/nw))):(it.bd==='np')?Math.max(.05,Math.min(6,ih_/nh,(IN&&photoOff(it.key)?(COLS*GS+(COLS-1)*gap):bw)/nw)):Math.max(.05,Math.min(bw/nw,bh/nh,it.bd==='clock'?24:6));   // weather / now playing: real size (set by their font sizes), never blown up with the window
         // photo off: the field is just the info field (no photo field behind it), so its backdrop is drawn exactly there and nowhere else
         const oi=!!IN&&photoOff(it.key),X=oi?gap+GX+IN.x*cell:L0,Y=oi?gap+GY+IN.y*cellY:T0,W=oi?iw_:bw,H=oi?ih_:bh;
         st.setProperty('--ix',X+'px');st.setProperty('--iy',Y+'px');st.setProperty('--is',String(s));
@@ -6040,8 +6068,8 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     return `<div class="mo-w mo-w-in" data-k="${esc(q.key)}:in" title="${esc(q.name)} · info" style="grid-column:${o.x+1} / span ${o.w};grid-row:${o.y+1} / span ${o.h};margin:${m}">${hd}</div>`;
   }
   function frameHTML(q){
-    const handles=(q.icon||q.key==='clock')?'':['n','s','e','w','ne','nw','se','sw'].map(d=>`<span class="mo-h mo-h-${d}" data-d="${d}"></span>`).join('');
-    return `<div class="mo-w${q.inn?' mo-w-photo':''}${q.icon?' mo-w-icon':''}${q.kind==='tabs'?' mo-w-tabs':''}" data-k="${esc(q.key)}" title="${esc(q.name)}" style="grid-column:${q.x+1} / span ${q.w};grid-row:${q.y+1} / span ${q.h}${q.key==='clock'&&q.fw?`;justify-self:start;align-self:start;width:${q.fw}px;height:${q.fh}px`:''}">${handles}</div>`;
+    const handles=q.icon?'':['n','s','e','w','ne','nw','se','sw'].map(d=>`<span class="mo-h mo-h-${d}" data-d="${d}"></span>`).join('');
+    return `<div class="mo-w${q.inn?' mo-w-photo':''}${q.icon?' mo-w-icon':''}${q.kind==='tabs'?' mo-w-tabs':''}" data-k="${esc(q.key)}" title="${esc(q.name)}" style="grid-column:${q.x+1} / span ${q.w};grid-row:${q.y+1} / span ${q.h}${q.fw?`;justify-self:start;align-self:start;width:${q.fw}px;height:${q.fh}px`:''}">${handles}</div>`;
   }
   let rq=0;
   function refit(){
@@ -6224,12 +6252,13 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const cats=(MCATS(p)||[]),curTab=parseInt(p.mosaicTab)||0;
     if(q.kind==='tabs'){openTabsPop(k,b,op,curTab,cats);return;}
     b.innerHTML=(q.kind==='tabs'?`<div style=\"color:#999;font-size:.7rem;margin:0 0 6px;\">Show category</div><div class="mo-pop-btns" style="margin-bottom:10px;">${cats.map((x,i)=>`<button type="button" data-tab="${i}" class="${i===curTab?'on':''}">${esc(x.title||'Untitled')}</button>`).join('')}</div>`:'')+(q.hasOp?prow('Opacity','op',0,1,.01,op,pct(op)):'')+(q.key==='weather'?`<div style="color:#999;font-size:.7rem;margin:6px 0 6px;">Align content in the field (up and down stays as it is)</div><div class="mo-pop-btns" style="margin-bottom:10px;">${[['','Center'],['left','Left'],['right','Right']].map(([v,t])=>`<button type="button" data-wa="${v}" class="${(p.moWxAlign||'')===v?'on':''}">${t}</button>`).join('')}</div>`:'')+
-      `<div style="color:#777;font-size:.7rem;margin:0 0 8px;">Drag it to move it${q.icon?'':(q.key==='clock'?' · its size follows the Time and Date sizes in Settings':' · drag its edges to resize it')}. It always stays on the grid.${q.inn?' The info field inside it moves and resizes the same way.':''}</div><div class="mo-pop-btns"><button type="button" data-a="reset">Reset</button>${q.kind==='tabs'?'':'<button type="button" class="del" data-a="del"><i class="fa-solid fa-trash-can"></i>&nbsp; Delete</button>'}</div>`;
+      `<div style="color:#777;font-size:.7rem;margin:0 0 8px;">Drag it to move it${q.icon?'':' · drag its edges to resize it'}. It always stays on the grid.${q.fw?' Until you resize it, its field has exactly the size of what is inside.':''}${q.inn?' The info field inside it moves and resizes the same way.':''}</div><div class="mo-pop-btns">${(q.key==='clock'||q.key==='search')&&!q.fw?'<button type="button" data-a="fit">Fit to content</button>':''}<button type="button" data-a="reset">Reset</button>${q.kind==='tabs'?'':'<button type="button" class="del" data-a="del"><i class="fa-solid fa-trash-can"></i>&nbsp; Delete</button>'}</div>`;
     pop.oninput=e=>{if(!(e.target.dataset&&e.target.dataset.f==='op'))return;const v=+e.target.value,pp=cur();ws(pp,k).op=v;e.target.nextElementSibling.textContent=pct(v);const it2=collect().find(z=>z.key===k);if(it2)applyOp(pp,it2);save();};
     pop.onclick=e=>{const tb=e.target.closest('[data-tab]');if(tb){const pp=cur();{const o0=parseInt(pp.mosaicTab)||0,n0=parseInt(tb.dataset.tab)||0;window._moSwap=n0>o0?1:n0<o0?-1:undefined;}pp.mosaicTab=parseInt(tb.dataset.tab)||0;save();closePop();render();return;}
       const wa=e.target.closest('[data-wa]');if(wa){const pp=cur(),v=wa.dataset.wa;if(v)pp.moWxAlign=v;else delete pp.moWxAlign;save();render();pop.querySelectorAll('[data-wa]').forEach(x=>x.classList.toggle('on',x===wa));return;}
       const a=e.target.closest('[data-a]');if(!a)return;const pp=cur();
       if(a.dataset.a==='close')closePop();
+      else if(a.dataset.a==='fit'){if(pp.moG&&pp.moG[k])delete pp.moG[k].fix;save();closePop();render();}
       else if(a.dataset.a==='reset'){if(k==='weather')delete pp.moWxAlign;if(pp.moG)delete pp.moG[k];if(pp.moW)delete pp.moW[k];if(pp.moIn)delete pp.moIn[k];save();closePop();render();}
       else if(a.dataset.a==='del'){const w=ws(pp,k);w.hidden=true;w.name=q.name;save();closePop();render();}};
     mountFor(k);placePop();
