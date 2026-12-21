@@ -2992,6 +2992,8 @@ function syncFx(p){
   set('fx-glow-val',el=>el.textContent=Math.round((p.cursorGlowAmt??0.5)*100)+'%');
 }
 window.addEventListener('resize',()=>applyFx(cur()));
+// rewrite a box only when its content changes, so its icons are not reloaded
+function setHtml(el,html){if(el._html!==html){el.innerHTML=html;el._html=html;}}
 function saveAndRender(refreshModal=false){
   try{syncModeGlobals();}catch(e){console.warn('mode sync',e);}
   localStorage.setItem(KEY,JSON.stringify(state));
@@ -3041,9 +3043,9 @@ function saveAndRender(refreshModal=false){
 
   // Profile btn
   const pnb=document.getElementById('profile-nav-btn');
-  if(pnb){pnb.classList.toggle('pf-square',p.profileShape==='square');if(p.profilePhoto){pnb.innerHTML=`<img src="${p.profilePhoto}" alt="" onerror="this.style.display='none'">`;}else{pnb.innerHTML=`<i class="${p.profileIcon||'fa-solid fa-user'}" style="font-size:1.05rem;color:${p.profileIconColor||'#ffffff'};transition:0.3s;"></i>`;}}
+  if(pnb){pnb.classList.toggle('pf-square',p.profileShape==='square');if(p.profilePhoto){setHtml(pnb,`<img src="${p.profilePhoto}" alt="" onerror="this.style.display='none'">`);}else{setHtml(pnb,`<i class="${p.profileIcon||'fa-solid fa-user'}" style="font-size:1.05rem;color:${p.profileIconColor||'#ffffff'};transition:0.3s;"></i>`);}}
   // QL
-  document.getElementById('ql-nav').innerHTML=p.ql.filter(l=>l.vis).map(l=>{const ic=l.color||p.iconColor||'#ffffff';const lic=l.linkIcon||{type:'none',src:''};let ico='';if(lic.type==='favicon'&&l.url){try{const d=new URL(l.url).hostname;ico=`<img class="ql-img-icon" src="https://www.google.com/s2/favicons?domain=${d}&sz=64" alt="" onerror="this.style.display='none';this.nextSibling.style.display='flex'"><i class="${l.name}" style="color:${ic};display:none;font-size:1.05rem;"></i>`;}catch(e){ico=`<i class="${l.name}" style="color:${ic};font-size:1.05rem;"></i>`;}}else if(lic.type==='url'&&lic.src){ico=`<img class="ql-img-icon" src="${lic.src}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='flex'"><i class="${l.name}" style="color:${ic};display:none;font-size:1.05rem;"></i>`;}else{ico=`<i class="${l.name}" style="color:${ic};font-size:1.05rem;"></i>`;}const title=l.url?new URL(l.url.startsWith('http')?l.url:'https://'+l.url).hostname:'';return`<a href="${l.url}" class="nav-link" target="${state.target}" title="${title}">${ico}</a>`;}).join('');
+  setHtml(document.getElementById('ql-nav'),p.ql.filter(l=>l.vis).map(l=>{const ic=l.color||p.iconColor||'#ffffff';const lic=l.linkIcon||{type:'none',src:''};let ico='';if(lic.type==='favicon'&&l.url){try{const d=new URL(l.url).hostname;ico=`<img class="ql-img-icon" src="https://www.google.com/s2/favicons?domain=${d}&sz=64" alt="" onerror="this.style.display='none';this.nextSibling.style.display='flex'"><i class="${l.name}" style="color:${ic};display:none;font-size:1.05rem;"></i>`;}catch(e){ico=`<i class="${l.name}" style="color:${ic};font-size:1.05rem;"></i>`;}}else if(lic.type==='url'&&lic.src){ico=`<img class="ql-img-icon" src="${lic.src}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='flex'"><i class="${l.name}" style="color:${ic};display:none;font-size:1.05rem;"></i>`;}else{ico=`<i class="${l.name}" style="color:${ic};font-size:1.05rem;"></i>`;}const title=l.url?new URL(l.url.startsWith('http')?l.url:'https://'+l.url).hostname:'';return`<a href="${l.url}" class="nav-link" target="${state.target}" title="${title}">${ico}</a>`;}).join(''));
   // Grid
   document.getElementById('grid').style.gridTemplateColumns=p.categories.length?`repeat(${p.categories.length},1fr)`:'';document.getElementById('grid').innerHTML=p.categories.map((c,ci)=>`<div class="column" draggable="true" ondragstart="colDS(event,${ci})" ondragover="colDO(event,${ci})" ondrop="colDrop(event,${ci})" ondragleave="colDL(event)" style="--cat-accent:${c.color};--cat-accent2:${c.color2||c.color};--i:${ci};${catStyle(c,p)}">${catBgIconHtml(c)}<div class="cat-title-row" style="position:relative;"><div class="cat-title ta-${alignOf(c)} ${catCfg(c,p).showHeader?'':'hidden-header'}${lineName(c.line)==='off'?' no-line':''}" style="color:${c.color};text-align:${alignOf(c)};${fontCss(c,'cat')}--line:${LINE_PX[lineName(c.line)]||3}px;"><a href="${c.url||'#'}" target="${state.target}" style="${c.color2?`color:transparent;background:linear-gradient(90deg,${c.color},${c.color2});-webkit-background-clip:text;background-clip:text;display:inline-block;`:'color:inherit;'}text-decoration:none;">${c.title}</a>${c.url2?`<a class="cat-split cs-l"${c.url?` href="${c.url}" target="${state.target}"`:''}></a><a class="cat-split cs-r" href="${c.url2}" target="${state.target}"></a>`:''}</div><div class="edit-overlay"><button class="edit-del-btn" onclick="delCat(${ci})">Delete</button></div></div>${c.links.map((l,li)=>{if(l.hidden)return'';const lic=l.linkIcon||{type:'none',src:'',size:'m'};const io=lic.type!=='none'&&lic.iconOnly;const sz=lic.size==='s'?'calc(0.75rem * var(--scale) * var(--density-mod) * var(--lm,1))':lic.size==='l'?'calc(1.5rem * var(--scale) * var(--density-mod) * var(--lm,1))':lic.size==='xl'?'calc(2rem * var(--scale) * var(--density-mod) * var(--lm,1))':'calc(1rem * var(--scale) * var(--density-mod) * var(--lm,1))';const fid='fb-'+ci+'-'+li;let ih='';if(lic.type==='favicon'&&l.url){try{const d=new URL(l.url).hostname;const fb=l.name?l.name.charAt(0).toUpperCase():'?';const fbBg=l.color||state.linkColor||'#888';ih=`<img class="link-icon" style="width:${sz};height:${sz}" src="https://www.google.com/s2/favicons?domain=${d}&sz=32" alt="" onerror="this.style.display='none';document.getElementById('${fid}').style.display='inline-flex'"><span id="${fid}" class="link-icon-fallback" style="width:${sz};height:${sz};background:${fbBg}22;color:${fbBg}">${fb}</span>`;}catch(e){}}else if(lic.type==='url'&&lic.src){const fb=l.name?l.name.charAt(0).toUpperCase():'?';const fbBg=l.color||state.linkColor||'#888';ih=`<img class="link-icon" style="width:${sz};height:${sz}" src="${lic.src}" alt="" onerror="this.style.display='none';document.getElementById('${fid}').style.display='inline-flex'"><span id="${fid}" class="link-icon-fallback" style="width:${sz};height:${sz};background:${fbBg}22;color:${fbBg}">${fb}</span>`;}return`<div class="link-row"><a href="${l.url||'#'}" target="${state.target}" style="color:${l.color||state.linkColor};text-align:${alignOf(l)};${fontCss(l,'link')}--lm:${lszMult(l.size)};" class="${io?'icon-only':''}" data-al="${alignOf(l)}" ${io?`data-label="${l.name}"`:''}>${state.linkLed&&linkFxOf().startsWith('led')?(linkFxOf()==='leddual'?LED_SVG+LED_SVG2:LED_SVG):''}${ih}<span class="link-label"${l.color2?` style="color:transparent;background:linear-gradient(90deg,${l.color||state.linkColor},${l.color2});-webkit-background-clip:text;background-clip:text;display:inline-block;"`:''}>${l.name}</span></a><div class="edit-overlay"><button class="edit-del-btn" onclick="delLink(${ci},${li})">Delete</button></div></div>`;}).join('')}<button class="edit-add-btn add-link-btn" onclick="addLinkTo(${ci})" title="Add link"><i class="fa-solid fa-plus"></i></button></div>`).join('')+`<button class="edit-add-btn add-cat-btn" onclick="addCatFromGrid()" title="Add category"><i class="fa-solid fa-plus"></i></button>`;
   document.getElementById('weather-area').classList.toggle('weather-hidden',!p.showWeather);
@@ -5219,6 +5221,32 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     save();render();syncMo();
   };
   let regeo=0;
+  // ── no flicker: what is already on screen stays there, only what really changed is touched ──
+  const moAttrs=n=>JSON.stringify([...n.attributes].map(a=>[a.name,a.value]));
+  const moKey=(n,i)=>n.classList.contains('mo-tile')?'t'+n.parentNode.dataset.ci+':'+n.dataset.li:n.classList.contains('mo-w')?'w'+n.dataset.k:n.classList.contains('mo-cell')?'c'+i:n.className;
+  function moPatch(el,nw){
+    const box=nw.classList.contains('mo-stage')||nw.classList.contains('mo-grid'),sig=moAttrs(nw);
+    // the stage keeps the position place() gave it unless its source changed; tiles and frames also lose drag leftovers
+    if(el._a!==sig||(!box&&moAttrs(el)!==sig)){
+      [...el.attributes].forEach(a=>{if(!nw.hasAttribute(a.name))el.removeAttribute(a.name);});
+      [...nw.attributes].forEach(a=>{if(el.getAttribute(a.name)!==a.value)el.setAttribute(a.name,a.value);});
+      el._a=sig;
+    }
+    if(!box){if(el._in!==nw.innerHTML){el.innerHTML=nw.innerHTML;el._in=nw.innerHTML;}return;}
+    const fresh=[...nw.children],keys=fresh.map(moKey),have=new Map();
+    [...el.children].forEach(c=>{if(keys.includes(c._k))have.set(c._k,c);else c.remove();});
+    fresh.forEach((n,i)=>{
+      let o=have.get(keys[i]);
+      if(o)moPatch(o,n);else{o=n;o._k=keys[i];moRemember(o);}
+      if(el.children[i]!==o)el.insertBefore(o,el.children[i]||null);
+    });
+  }
+  function moRemember(n){
+    n._a=moAttrs(n);
+    if(n.classList.contains('mo-stage')||n.classList.contains('mo-grid'))[...n.children].forEach((c,i)=>{c._k=moKey(c,i);moRemember(c);});
+    else n._in=n.innerHTML;
+  }
+  const moParse=html=>{const t=document.createElement('template');t.innerHTML=html;return t.content;};
   function render(){
     const p=cur(),mo=document.getElementById('mosaic');if(!p||!mo)return;
     syncGrid(p,mo);
@@ -5259,8 +5287,12 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
       return `<button class="mo-tab${i===ti&&!dropMode?' on':''}" style="--tc:${esc(c1)};${c2?`--tc2:${esc(c2)};`:''}--ink:${ik}" data-i="${i}">${esc(x.title)}</button>`;}).join('');
     autoTop=0;
     const nHid=hidEntries(p).filter(x=>!x.on).length;
-    const oldStage=mo.querySelector(':scope>.mo-stage');if(oldStage)oldStage.remove();   // kept in memory: if nothing in it changed it goes straight back (no rebuilt tiles, no reloaded icons = no flicker)
-    mo.innerHTML=`<div class=\"mo-tabs${TB.glow==='off'?' mt-noglow':''}\" style=\"${tabsVars(TB)}${noCats?';display:none':''}\">${tabs}</div><div class="mo-editbar"><span>${noCats?'No mosaics yet: press + Mosaic to add one':'Drag anything to move it · drag edges to resize · click it for its options'}</span><button type="button" class="mo-hidbtn">Hidden items (${nHid})</button><button type="button" class="mo-addbtn" data-ma="tile" title="Add a new mosaic (tile) to this category"><i class="fa-solid fa-plus"></i>&nbsp;Mosaic</button><button type="button" class="mo-addbtn" data-ma="mosaic" title="Add another category (a new tab with its own mosaics)"><i class="fa-solid fa-plus"></i>&nbsp;Category</button>${noCats?'':`<button type="button" class="mo-delbtn" data-ma="delmosaic" title="Delete this category (the columns are not touched)"><i class="fa-solid fa-trash-can"></i>&nbsp;Category</button>`}<button class="mo-reset" title="Pack this category's tiles automatically again">Reset layout</button></div>`;
+    const oldStage=mo.querySelector(':scope>.mo-stage');   // kept in memory: if nothing in it changed it goes straight back (no rebuilt tiles, no reloaded icons = no flicker)
+    const head=moParse(`<div class=\"mo-tabs${TB.glow==='off'?' mt-noglow':''}\" style=\"${tabsVars(TB)}${noCats?';display:none':''}\">${tabs}</div><div class="mo-editbar"><span>${noCats?'No mosaics yet: press + Mosaic to add one':'Drag anything to move it · drag edges to resize · click it for its options'}</span><button type="button" class="mo-hidbtn">Hidden items (${nHid})</button><button type="button" class="mo-addbtn" data-ma="tile" title="Add a new mosaic (tile) to this category"><i class="fa-solid fa-plus"></i>&nbsp;Mosaic</button><button type="button" class="mo-addbtn" data-ma="mosaic" title="Add another category (a new tab with its own mosaics)"><i class="fa-solid fa-plus"></i>&nbsp;Category</button>${noCats?'':`<button type="button" class="mo-delbtn" data-ma="delmosaic" title="Delete this category (the columns are not touched)"><i class="fa-solid fa-trash-can"></i>&nbsp;Category</button>`}<button class="mo-reset" title="Pack this category's tiles automatically again">Reset layout</button></div>`);
+    [...mo.children].forEach(e=>{if(!e.matches('.mo-tabs,.mo-editbar,.mo-stage,.mo-cbg'))e.remove();});
+    ['mo-tabs','mo-editbar'].forEach(cls=>{const nw=head.querySelector('.'+cls),old=mo.querySelector(':scope>.'+cls),src=nw.outerHTML;
+      if(old&&old._src===src){old.querySelectorAll('.mo-hit').forEach(x=>x.classList.remove('mo-hit'));return;}
+      nw._src=src;if(old)old.replaceWith(nw);else mo.insertBefore(nw,cls==='mo-tabs'?mo.firstChild:mo.querySelector(':scope>.mo-stage,:scope>.mo-cbg'));});
     renderSig=applyItems(p,true);
     try{window.moDropReopen&&window.moDropReopen();}catch(e){}
     // automatic tiles start on the first row under the clock / search / categories bar, so they line up in order below the header (never in the free corners beside it)
@@ -5291,8 +5323,9 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     const frames=ITEMS.filter(q=>!(q.inn&&photoOff(q.key))).map(frameHTML).join('')+ITEMS.filter(q=>q.inn&&!(q.key==='weather'&&gid('weather-area').classList.contains('wx-empty'))).map(innerFrameHTML).join('');
     const warn=L.unplaced.length?`<div class="mo-warn">${L.unplaced.length} tile${L.unplaced.length>1?'s don\'t':' doesn\'t'} fit: make other tiles smaller</div>`:'';
     {const stageHtml=`<div class="mo-stage" style="left:${gap0}px;right:${gap0}px;top:${gap0}px;bottom:${gap0}px"><div class="mo-grid" data-ci="${ti}" style="left:${GX}px;top:${GY}px;width:${COLS*GS+(COLS-1)*gap0}px;height:${ROWS*GH+(ROWS-1)*gap0}px;grid-template-columns:repeat(${COLS},${GS}px);grid-template-rows:repeat(${ROWS},${GH}px)">${cells}${dropMode?'':tiles}${frames}<div class="mo-ghost"></div></div>${warn}</div>`;
-     if(oldStage&&oldStage._sig===stageHtml&&window._moSwap===undefined&&!oldStage.querySelector('.mo-ghost[style*="display"],.drag,.mo-drop,.mo-tile[style*="transform"]')){mo.appendChild(oldStage);}   // a stage with drag leftovers (green ghost box, dragged tile) is always rebuilt clean
-     else{mo.insertAdjacentHTML('beforeend',stageHtml);const ns=mo.querySelector(':scope>.mo-stage');if(ns)ns._sig=stageHtml;}}
+     const ns=moParse(stageHtml).firstElementChild;
+     if(oldStage&&window._moSwap===undefined)moPatch(oldStage,ns);   // same stage: unchanged tiles are not removed, moved or reloaded
+     else{if(oldStage)oldStage.remove();moRemember(ns);mo.insertBefore(ns,mo.querySelector(':scope>.mo-cbg'));}}
     {const sw=window._moSwap;window._moSwap=undefined;const an=TB.anim||'fade';   // a category was just chosen: animate its tiles in
      if(sw!==undefined&&an!=='off'){const st=mo.querySelector('.mo-stage');if(st){st.style.setProperty('--sw-d',String(sw||1));st.classList.add('mo-sw-'+an);
        st.querySelectorAll('.mo-tile').forEach((t,i)=>{t.style.animationDelay=Math.min(i,14)*60+'ms';});
@@ -6357,6 +6390,18 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
         Array.from(document.querySelectorAll('.modal')).some(m=>m.style.display&&m.style.display!=='none'));
     }catch(e){return !!pop;}
   }
+  // edit mode: a press outside an open popup only closes it; the same click must not also move, open or follow anything
+  let eatClick=false;
+  window.addEventListener('pointerdown',e=>{
+    eatClick=false;
+    if(e.button!==0||!document.body.classList.contains('edit-mode')||!e.target.closest)return;
+    const ph=document.getElementById('ph-pop'),phOpen=!!ph&&ph.style.display!=='none';
+    if(!(pop||phOpen)||e.target.closest('#mo-pop,#ph-pop,#cp-palette,#clr-x,#icon-picker-grid,.font-dd-menu,.font-dd-list,.modal'))return;
+    e.preventDefault();e.stopImmediatePropagation();eatClick=true;
+    [()=>cpClose(),()=>ipClose(),()=>closeAllFontDD(),()=>phPopClose(),closePop].forEach(f=>{try{f();}catch(err){}});
+  },true);
+  window.addEventListener('click',e=>{if(eatClick){eatClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  window.addEventListener('pointerup',()=>{if(eatClick)setTimeout(()=>{eatClick=false;},0);},true);
   function openBgPop(x,y){
     const b=mkPop('Background',{left:x,right:x,top:y,bottom:y});
     pop.oninput=null;
