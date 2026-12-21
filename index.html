@@ -1315,6 +1315,10 @@ input[type="color"],input[type="color"]::-webkit-color-swatch,input[type="color"
         <div class="cat-tabs-row"><label class="eye-toggle mo-only" title="Show / hide the categories bar (Mosaic only)"><input type="checkbox" id="mo-tabs-vis" checked onchange="moTabsVis(this.checked)"><i class="fa-solid fa-eye"></i><i class="fa-solid fa-eye-slash"></i></label><div class="cat-tabs" id="cat-tabs"></div></div>
         <div class="cat-undo" id="cat-undo"></div>
         <input type="hidden" id="cat-sel" value="">
+        <div id="cat-empty" style="display:none;margin:10px 0 14px;">
+          <div class="s-note" style="margin-bottom:8px;">No category yet. You can add mosaics without one, or create a category with the + above.</div>
+          <button onclick="moEditAct('tile');renderSettings()">+ Mosaic</button>
+        </div>
         <div id="cat-pane">
         <div class="s-card" style="margin-top:14px;"><div class="s-title">Category</div>
         <div class="flex-row" style="margin-bottom:8px;align-items:center;gap:6px;">
@@ -3594,6 +3598,7 @@ function syncCatEditor(){
   renderCatTabs();syncRevertBtns();
   const idx=sel.value,c=CATS(p)[idx],pane=document.getElementById('cat-pane');
   if(pane)pane.style.display=c?'':'none';
+  {const ce=document.getElementById('cat-empty');if(ce)ce.style.display=(!c&&p.layout==='mosaic')?'':'none';}
   if(!c)return;
   const g=catCfg(c,p);
   document.querySelectorAll('#cat-size-group .icon-size-btn').forEach(b=>b.classList.toggle('active',b.dataset.d===g.density));
@@ -6147,10 +6152,18 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
     // click on the empty background: the background options open in a window
     if(!e.target.closest('.mo-tile,.mo-optw,.mo-opts,.mo-editbar,.mo-tabs,.mo-w,.modal,#overlay,.top-bar,#clock-display,#weather-area,#np-area,#search-bar-wrap,#search-form,#profile-nav-btn,#ql-nav,#weather-modal,#clock-popover,#wstat-popover,button,a,input,select,textarea,label')){
       if(Date.now()-justDragged<400)return;   // the click that ends a drag is not a click on the background
+      if(anyWindowOpen()){if(pop)closePop();return;}   // a window is open: this click only closes it, the background window needs a new click
       e.preventDefault();e.stopPropagation();openBgPop(e.clientX,e.clientY);return;
     }
     if(pop&&!e.target.closest('.mo-tile,.mo-optw'))closePop();
   },true);
+  function anyWindowOpen(){
+    try{
+      const op=id=>{const el=document.getElementById(id);return !!el&&el.classList.contains('open');};
+      return !!(pop||_clockPopOpen||_wstatOpen||_wxPopOpen||_fddOpen||op('cp-palette')||op('icon-picker-grid')||op('se-menu')||
+        Array.from(document.querySelectorAll('.modal')).some(m=>m.style.display&&m.style.display!=='none'));
+    }catch(e){return !!pop;}
+  }
   function openBgPop(x,y){
     const b=mkPop('Background',{left:x,right:x,top:y,bottom:y});
     pop.oninput=null;
