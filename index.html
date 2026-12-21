@@ -5,12 +5,13 @@
 <title>Startpage</title>
 <style>body{visibility:hidden}/* top bar icons and pictures: one shared square, filled edge to edge (a quick link can be resized in its settings) */
 .top-bar .nav-link{width:1.5rem;height:1.5rem}
-body.layout-mosaic .top-bar .nav-link.mo-item.mo-icon{width:var(--iw,1.9rem)!important;height:var(--ih,1.9rem)!important}
+body.layout-mosaic .top-bar .nav-link.mo-item.mo-icon{width:1.5rem!important;height:1.5rem!important}
 .top-bar .nav-link{overflow:hidden}
 .top-bar .nav-link img,.top-bar #profile-nav-btn img{width:100%!important;height:100%!important;object-fit:var(--ic-fit,cover);box-sizing:border-box;border:0;flex-shrink:0;transform:scale(calc(var(--ic-z,1) * var(--ic-k,.65)))}
 .top-bar .nav-link i.ic-fit{display:block;width:100%;height:100%;flex-shrink:0;transform:scale(calc(var(--ic-z,1) * var(--ic-k,.65)))}
 .top-bar .nav-link i.ic-fit::before,#weather-grid i.ic-crop::before{content:none}
 .top-bar .nav-link i.ic-fit svg{display:block;width:100%;height:100%;fill:currentColor;overflow:visible}
+body.layout-mosaic #weather-area.wx-small .wx-photo-bg,body.layout-mosaic #weather-area.wx-small .ph-ext-wx{display:none!important}
 </style>
 <link id="favicon-link" rel="icon" type="image/x-icon" href="">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -5969,7 +5970,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
   let ro=window.ResizeObserver?new ResizeObserver(()=>refit()):{observe(){}};
   function applyItems(p,on){
     const all=collect();
-    if(!on){all.forEach(it=>{it.el.classList.remove('mo-item','mo-gone','mo-icon','mo-in');['--ix','--iy','--is','--iw','--ih','--in-x','--in-y','--in-w','--in-h'].forEach(v=>it.el.style.removeProperty(v));opOff(it);});{const nb=document.querySelector('#np-area .np-box');if(nb)nb.classList.remove('np-vert');}window._moRect={};ITEMS=[];document.body.classList.remove('mo-list');try{phLayout('wx');phLayout('np');}catch(e){}return '';}
+    if(!on){all.forEach(it=>{it.el.classList.remove('mo-item','mo-gone','mo-icon','mo-in','wx-small');['--ix','--iy','--is','--iw','--ih','--in-x','--in-y','--in-w','--in-h'].forEach(v=>it.el.style.removeProperty(v));opOff(it);});{const nb=document.querySelector('#np-area .np-box');if(nb)nb.classList.remove('np-vert');}window._moRect={};ITEMS=[];document.body.classList.remove('mo-list');try{phLayout('wx');phLayout('np');}catch(e){}return '';}
     {const tv=document.getElementById('mo-tabs-vis');if(tv)tv.checked=!wc(p,'tabs').hidden;}   // the eye in Settings always shows the real state, whichever way the bar was hidden
     const gap=gapOf(p),cell=GS+gap,cellY=GH+gap,live=[];window._moRect={};
     all.forEach(it=>{
@@ -6030,7 +6031,8 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
         /* now playing keeps its normal layout: no switching to the stacked layout when the window gets bigger */
         const nb=it.bd==='np'&&it.el.querySelector('.np-box');if(nb)nb.classList.toggle('np-vert',vert);
         let IN=null,iw_=bw,ih_=bh;
-        if(it.bd==='weather'||it.bd==='np'){IN=innerOf(p,it.key,g,it);iw_=IN.w*GS+(IN.w-1)*gap;ih_=IN.h*GH+(IN.h-1)*gap;}   // the info is fitted into its own inner field
+        const tiny=it.bd==='weather'&&g.h===1;it.el.classList.toggle('wx-small',tiny);   // one row high: no city photo, only one field to resize
+        if(!tiny&&(it.bd==='weather'||it.bd==='np')){IN=innerOf(p,it.key,g,it);iw_=IN.w*GS+(IN.w-1)*gap;ih_=IN.h*GH+(IN.h-1)*gap;}   // the info is fitted into its own inner field
         it._in=IN;
         const M_=it.bd==='weather'?wxMargin():0,s=it.bd==='weather'?(wxExact(vis,G,gap)||Math.max(.05,Math.min(6,(ih_-2*M_)/nh,(iw_-2*M_)/nw))):(it.bd==='np')?Math.max(.05,Math.min(6,ih_/nh,(IN&&photoOff(it.key)?(COLS*GS+(COLS-1)*gap):bw)/nw)):Math.max(.05,Math.min(bw/nw,bh/nh,it.bd==='clock'?24:6));   // weather / now playing: real size (set by their font sizes), never blown up with the window
         // photo off: the field is just the info field (no photo field behind it), so its backdrop is drawn exactly there and nowhere else
@@ -6054,7 +6056,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
              if(oy>0.5){py=Math.max(1,py-oy/2-0.5);st.setProperty('--mt-py',py+'px');}}}}
       }else{
         const s=Math.max(.05,Math.min(bw/it.nw,bh/it.nh,4));
-        if(it.icon&&it.el.closest('.top-bar')){st.setProperty('--ix',L0+'px');st.setProperty('--iy',T0+'px');st.setProperty('--is','1');st.setProperty('--iw',bw+'px');st.setProperty('--ih',bh+'px');}
+        if(it.icon&&it.el.closest('.top-bar')){st.setProperty('--is','1');st.setProperty('--ix',(L0+(bw-it.el.offsetWidth)/2)+'px');st.setProperty('--iy',(T0+(bh-it.el.offsetHeight)/2)+'px');}
         else{st.setProperty('--ix',(L0+(bw-it.nw*s)/2)+'px');st.setProperty('--iy',(T0+(bh-it.nh*s)/2)+'px');st.setProperty('--is',String(s));}
       }
       applyOp(p,it);
@@ -6077,7 +6079,7 @@ try{[['wx-photo-img','.wx-photo-bg','wx-ph'],['np-artist-img','.np-artist-bg','n
   }
   function wxExact(vis,G,gap){
     try{
-      {const c=document.querySelector('#weather-grid .wx-ctrig');return c&&c.querySelector('.ic-crop')&&c.offsetHeight>0?.65*Math.min(GS,GH)/c.offsetHeight:0;}   // small weather: the same height as the top icons
+      {const c=document.querySelector('#weather-grid .wx-ctrig');return c&&c.querySelector('.ic-crop')&&c.offsetHeight>0?.65*(document.querySelector('.top-bar [onclick*="settings-modal"]')?.offsetHeight||24)/c.offsetHeight:0;}   // small weather: the same height as the top icons
       const wi=document.querySelector('#weather-grid .wx-ctrig>i');if(!wi)return 0;
       const gw=glyphInk(wi);if(!gw)return 0;
       let sum=0,n=0;
