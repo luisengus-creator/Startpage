@@ -1022,7 +1022,7 @@ body.layout-mosaic .s-field:has(#clock-pos-group),body.layout-mosaic .s-field:ha
 .mo-upbtn.on{background:var(--modal-accent,#00d4ff);color:var(--accent-text,#000);border-color:transparent}
 /* ── Mosaic: clock, search, weather, now playing, categories bar, quick links, profile, edit and settings all live inside the grid ── */
 body.layout-mosaic .top-bar,body.layout-mosaic .top-bar>.nav-group,body.layout-mosaic .top-bar>#clock-display,body.layout-mosaic #search-bar-wrap,body.layout-mosaic #top-stack,body.layout-mosaic #bottom-dock{pointer-events:none}
-body.layout-mosaic #bottom-dock{z-index:21}
+body.layout-mosaic #bottom-dock{z-index:auto}   /* no layer of its own: otherwise the weather / Now playing photo fields inside it cover the tiles and take their clicks */
 body.layout-mosaic .dock-glow{display:none!important}
 body.layout-mosaic #weather-area.mo-item.wx-tinted{overflow:visible}
 body.layout-mosaic #weather-area.mo-item.wx-tinted::before{content:'';position:absolute;left:-90%;right:-90%;top:-140%;bottom:-140%;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse at center,rgba(var(--wx-tint,150,160,185),.34) 0%,rgba(var(--wx-tint,150,160,185),.26) 20%,rgba(var(--wx-tint,150,160,185),.14) 45%,rgba(var(--wx-tint,150,160,185),.05) 70%,rgba(var(--wx-tint,150,160,185),0) 100%)}   /* Weather > Glow in Mosaic: the dock glow is not drawn here, so the field itself glows in the colour of the current weather */
@@ -1049,7 +1049,10 @@ body.layout-mosaic #weather-area.mo-item,body.layout-mosaic #weather-area.mo-ite
 body.layout-mosaic #weather-area.mo-item #weather-stats{flex-wrap:nowrap}
 body.layout-mosaic #weather-area.mo-item .weather-bg-wrap>*{flex:none;max-width:none}
 body.layout-mosaic #weather-area.mo-item .weather-bg-wrap{overflow:visible}   /* the forecast popup opens outside the field, so it must not be clipped */
-body.layout-mosaic:not(.edit-mode) #weather-area.mo-item:hover{z-index:40!important}   /* and it opens over the tiles */
+body.layout-mosaic:not(.edit-mode) #weather-area.mo-item:has(#city-name:hover,#weather-grid:hover,#weather-stats:hover,.wx-pop:hover){z-index:40!important}   /* and it opens over the tiles */
+/* the empty parts of the two photo fields let clicks through, so one field never covers the other's buttons (the photo picker goes by the click position, so it still opens) */
+body.layout-mosaic:not(.edit-mode) #weather-area.mo-item,body.layout-mosaic:not(.edit-mode) #np-area.mo-item,body.layout-mosaic:not(.edit-mode) #weather-area.mo-item .weather-bg-wrap,body.layout-mosaic:not(.edit-mode) #np-area.mo-item .np-box{pointer-events:none}
+body.layout-mosaic:not(.edit-mode) #weather-area.mo-item :is(#city-name,#weather-grid,#weather-stats,.wx-pop,#wx-addcity),body.layout-mosaic:not(.edit-mode) #np-area.mo-item:not(.np-hidden) .np-card{pointer-events:auto}
 body.layout-mosaic .wx-pop.wx-down{bottom:auto;top:calc(100% + 12px)}   /* weather near the top of the screen: the popup opens downwards */
 body.layout-mosaic .wx-compact:has(.wx-pop.wx-down)::before{bottom:auto;top:100%}
 body.layout-mosaic #weather-area.mo-item #weather-grid,body.layout-mosaic #weather-area.mo-item #weather-stats{align-self:center;justify-content:center}   /* tight, exactly as in the columns: the rows never spread out with the field */
